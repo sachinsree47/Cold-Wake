@@ -155,10 +155,11 @@ export const GAME_OVER9 = {
   hurt: 'Help came too late.',
 };
 
-/** The credits after the title (cards, in order). Nothing personal: the cast is the story's. */
+/** The credits after the title (cards, in order): the cast is the story's; the last card is the team (at their asking). */
 export const CREDITS9 = [
   { kicker: 'A game made entirely in code', title: 'Every ship, sea, face and sound', subtitle: 'built from nothing, in the browser' },
   { kicker: 'With', title: '{full}', subtitle: 'as Ward' },
   { kicker: 'And', title: 'Tom and Hale', subtitle: 'the crewman, and Admiral the parrot' },
   { kicker: 'The S.S. Meridian', title: 'Port Halden, winter 1958', subtitle: 'a story that never happened' },
+  { kicker: 'Made by team', title: 'Brainy Fools', subtitle: 'Kishan Jai Soorya N · Sachin Madhumitha Sree D · Sangamithra S S' },
 ];
