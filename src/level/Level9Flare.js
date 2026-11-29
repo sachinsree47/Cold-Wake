@@ -2122,8 +2122,8 @@ export class Level9Flare extends PartBase {
       const H = this.set.heli.group.position;
       // behind Ward on the far side from the machine, a little above: him in the foreground, it coming in beyond him
       _c.subVectors(H, _a).setY(0).normalize();
-      pos.copy(_a).addScaledVector(_c, -4.5).add(_d.set(0, 1.0, 0)).addScaledVector(_b.set(-_c.z, 0, _c.x), 1.4);
-      look.copy(_a).addScaledVector(_c, 8).add(_d.set(0, 1.5, 0));
+      pos.copy(_a).addScaledVector(_c, -4.5).add(_d.set(0, 1.7, 0)).addScaledVector(_b.set(-_c.z, 0, _c.x), 3.6);
+      look.copy(_a).addScaledVector(_c, 8).add(_d.set(0, 0.3, 0)); // (down enough that the ice he stands on is in the frame)
       V.fov = 58;
       V.lambda = 2.5;
       return true;
@@ -2157,13 +2157,13 @@ export class Level9Flare extends PartBase {
       const Vh = this._hoverW;
       const side = _b.set(Vh.outDir.z, 0, -Vh.outDir.x);
       if (p === 'catch' || p === 'caught') {
-        pos.copy(this.pos).addScaledVector(Vh.outDir, 3.6).addScaledVector(side, 1.8);
+        pos.copy(this.pos).addScaledVector(Vh.outDir, 3.6).addScaledVector(side, -1.8); // (on the side away from the low sun: facing it the glow washed the frame out)
         pos.y = this.pos.y + 1.3;
         look.copy(_a).add(_c.set(0, 0.7, 0)).addScaledVector(Vh.outDir, -0.6);
         V.fov = 60;
       } else {
         H.door.getWorldPosition(_c);
-        pos.copy(_a).addScaledVector(Vh.outDir, 4.2).addScaledVector(side, 2.2);
+        pos.copy(_a).addScaledVector(Vh.outDir, 4.2).addScaledVector(side, -2.2);
         pos.y = _a.y + 0.9;
         look.copy(_a).lerp(_c, p === 'reach' ? 0.55 : 0.25);
         V.fov = 58;
