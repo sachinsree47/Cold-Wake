@@ -21,12 +21,16 @@ export class Level7State {
     this.level = new Level7Boat(game);
     await this.level.build();
     game.ui.hideLoading();
-    this.level.onRestart = (checkpoint) => this._leave('level7', { checkpoint: checkpoint || null });
+    this.level.onRestart = () => this._leave('level7', {});
     this.level.onQuit = () => this._leave('title', {});
     // (the end of Chapter 4 since 29 Nov: the results screen; Continue leads to Chapter 5, Part 9, when it is in)
-    if (game.hasState('level9')) this.level.onContinue = () => this._leave('level9', {});
-    const checkpoint = params.checkpoint || null;
-    if (!checkpoint) beginPart(4, true); // (a retry keeps the checkpoint and the health saved at it)
+    // Since the evening of 29 Nov this state plays ONLY the boarding: the short scene between the wireless room and
+    // the ice (Ward lifts the boy into the last boat and gets in; she is lowered away). It has no results screen:
+    // it runs straight on into Part 9. The rest of the boat-deck part is still in Level7Boat.js, unplayed.
+    if (game.hasState('level9')) this.level.onNextPart = () => this._leave('level9', {});
+    const checkpoint = 'board';
+    void beginPart;
+    void params;
     this.level.start({ checkpoint });
     this.level.update(0);
     game.ui.fade(0, checkpoint ? 0.7 : 1.8);

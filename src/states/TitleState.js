@@ -52,7 +52,7 @@ export class TitleState {
     game.ui.showChapters({
       chapters: [
         { id: 'cinematic', kicker: 'Prologue', title: 'The Crossing', available: true },
-        ...CHAPTERS.map((c) => ({ id: c.state, kicker: c.kicker, title: c.title, available: game.hasState(c.state) })),
+        ...CHAPTERS.filter((c) => !c.hidden).map((c) => ({ id: c.state, kicker: c.kicker, title: c.title, available: game.hasState(c.state) })),
       ],
       onPick: (id) => this._startAt(id),
       onBack: () => {

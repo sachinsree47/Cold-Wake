@@ -8,9 +8,11 @@ This version (0.3, in progress) contains the title screen, the character and nam
 the first three of five chapters: **Chapter 1, The Cabin** (the cabin, then the flooded corridor),
 **Chapter 2, Someone Inside** (the lift shaft, then the grand staircase) and **Chapter 3, The Message** (the
 drowned deck, then the wireless room and its roof). Inside a chapter one part runs straight into
-the next; the results screen comes at the end of the chapter. **Chapter 4, The Last Boat** is in the game and
-being reworked; **Chapter 5, The Flare** is being built. The whole story, and what you do in every part, is in
-[docs/story.md](docs/story.md) (the last two chapters are changing today and that document lags behind them).
+the next; the results screen comes at the end of the chapter. The last chapter, **The Flare**, follows the
+wireless room: dawn in the last lifeboat against the ice, a flare pistol, a helicopter, and the ending. A boat-deck
+chapter ("The Last Boat") was written but cut on the build day for lack of time; its code is in the repository
+(`src/level/Level7Boat.js`, `Level8Sea.js`) but nothing in the game leads to it. The story document,
+[docs/story.md](docs/story.md), describes the earlier five-chapter outline and lags behind the last chapter.
 
 ## Game jam submission: Code Variant, 29 November 2026 (team Brainy Fools)
 

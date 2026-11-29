@@ -1161,7 +1161,7 @@ export class Level5Boat extends PartBase {
     // enough through for the lens to be forward of the plate (never left behind the steel).
     const through = b.x + HALF.length > BH2 + 0.05 && b.x - 1.0 < BH2 + 0.3;
     if (through) {
-      const fx = BH2 + 1.6;
+      const fx = Math.max(BH2 + 1.6, b.x + HALF.length + 0.7); // (ahead of the bow, even when a surge carries it on)
       this._cutTo(fx, Math.min(lv(fx) + 0.52, HEAD - 0.25), -0.8, b.x - 0.3, lv(b.x) + 0.3, b.z * 0.5, 64, snap || !this._frontCam);
       this._frontCam = true;
       return;

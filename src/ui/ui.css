@@ -1725,8 +1725,8 @@
 .cw-chain {
   position: absolute;
   left: var(--cw-edge);
-  top: calc(var(--cw-edge) + 15.5em);
-  max-width: 30em;
+  top: 40vh;
+  max-width: 26em;
   display: flex;
   flex-direction: column;
   gap: 0.3em;

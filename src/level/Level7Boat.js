@@ -3044,6 +3044,11 @@ export class Level7Boat extends PartBase {
     ui.showHUD(false);
     ui.setLetterbox(false, 0);
     ui.clearSubtitle();
+    // (played as the short scene between the wireless room and the ice, it has no results of its own: on to Part 9)
+    if (this.onNextPart) {
+      this.onNextPart();
+      return;
+    }
     audio.play('levelComplete');
     const total = recordPart(4, 7, { time: this.time, damage: this.health.taken, cleanTasks: Math.max(0, 3 - Math.min(3, Math.floor(this._slips / 2))), tasks: 3 });
     const secs = Math.round(total.time);
