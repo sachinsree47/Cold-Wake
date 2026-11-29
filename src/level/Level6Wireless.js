@@ -65,7 +65,7 @@ import { recordPart, retryHealth, saveCheckpoint } from '../core/progress.js';
 import { WirelessRoom } from '../world/wireless/WirelessRoom.js';
 import { CABINET, HALE_PINNED, RUNGS } from '../world/wireless/layout.js';
 import { Humanoid } from '../characters/Humanoid.js';
-import { CLIPS, DRAG6, POST as POST_POSE, WIRE as WIRE_POSE, climbOutOrigin } from '../characters/clips.js';
+import { CLIPS, DRAG6, HATCH6, POST as POST_POSE, WIRE as WIRE_POSE, climbOutOrigin } from '../characters/clips.js';
 import { PlayerController } from '../player/PlayerController.js';
 import { ThirdPersonCamera } from '../player/ThirdPersonCamera.js';
 import { GripTask, MorseTask, TurnTask, readInput, toMorse } from '../tasks/index.js';
@@ -421,6 +421,7 @@ export class Level6Wireless extends PartBase {
     // where someone just out of the skylight stands (the set knows where its coaming is)
     const out = w.roof.anchors.out;
     if (out) this._out = { x: out.position.x, z: out.position.z, ry: BOW };
+    this._out = { x: SKY.x + HATCH6.stand, z: SKY.z, ry: BOW }; // (WP35: where hatchOut stands her up, ahead of the opening)
 
     const ground = () => (this.onRoof ? ROOF_Y : 0);
     this.hero = new Humanoid({ preset: 'hero', female: getProfile().gender === 'f' });
@@ -1296,39 +1297,29 @@ export class Level6Wireless extends PartBase {
       at.hand[side] = h1;
       at.foot[other] = f1;
     }
-    // cut: the roof. Head and shoulders come up out of the skylight into the wind
-    await ui.fade(1, 0.18);
-    if (!this._still('climb')) return;
+    // the roof (a cut without a fade, on to the roof's lens): from the last rung through the hatch on to the roof in one
+    // movement (clip hatchOut: hands flat on the coaming, the press, a knee over, the other foot through, standing up).
+    // The group stays at the middle of the opening; the clip places every hand and foot where it stays.
     this._toRoof();
     this._setShots(OUT_SHOTS);
-    r.y = LADDER.top;
-    hero.playOnce(this._clip(hero, 'climbOut', 'idle'), { fade: 0 });
-    ui.fade(0, 0.3);
+    r.x = SKY.x;
+    r.y = ROOF_Y;
+    r.z = SKY.z;
+    hero.group.position.set(r.x, r.y, r.z);
+    this._updateCamera(0, this.room, this.cam);
+    hero.playOnce(this._clip(hero, 'hatchOut', 'climbOut'), { fade: 0 });
+    // (the rung targets let go as the clip takes the same hands and feet: the hands reach on up to the coaming)
+    hero.setHandTarget('L', null, { blend: 0.3 });
+    hero.setHandTarget('R', null, { blend: 0.3 });
+    hero.setFootTarget('L', null, { blend: 0.1 });
+    hero.setFootTarget('R', null, { blend: 0.1 });
     audio.play('waterSurge', { intensity: 0.4, pitch: 1.4 }); // the gale
-    const dur = hero.clips.includes('climbOut') ? hero.duration('climbOut') : 1.2;
-    const top = ROOF_Y + COAMING; // (the pose's "roof" is what the hands are on: the coaming's top)
+    const dur = HATCH6.duration;
     const c1 = this._clock;
-    // the hands go to the clip (palms on the roof); the feet stay on the top rungs they stand on while the arms press
-    // the body up through the opening, then the right knee comes over the coaming and the left foot after it
-    hero.setHandTarget('L', null, { blend: 0.1 });
-    hero.setHandTarget('R', null, { blend: 0.1 });
-    let feetOff = false;
     for (let s = 0; s < dur; ) {
       await this._wait(1 / 60);
       if (!this._still('climb')) return;
       s = Math.min(dur, this._clock - c1);
-      if (!feetOff && s >= 0.62) {
-        feetOff = true;
-        hero.setFootTarget('R', null, { blend: 0.22 });
-        this._after(0.18, () => this.hero.setFootTarget('L', null, { blend: 0.3 }));
-      }
-      // the pose's own path (figure frame: x to his left, z ahead; he faces the bow, so ahead is +X and left is port),
-      // then on, off the coaming and down on to the roof clear of it
-      climbOutOrigin(s, _c);
-      const on = smoothstep(0.85, dur, s);
-      r.x = lerp(SKY.x + _c.z, this._out.x, on);
-      r.z = lerp(SKY.z - _c.x, this._out.z, on);
-      r.y = top + _c.y - COAMING * smoothstep(1.0, 1.5, s);
     }
     r.on = false;
     p.teleport(this._out.x, this._out.z, this._out.ry);
@@ -1390,41 +1381,34 @@ export class Level6Wireless extends PartBase {
     this._cinema(true);
     this._setShots(OUT_SHOTS);
     p.clearAction({ fade: 0.2 });
+    // the way up played backward (clip hatchOut, its time set by the level): down on to the right knee, the left foot
+    // stepped back over the coaming on to the top rung, the right knee back over, the hands flat on the coaming, the
+    // body let down into the opening
     r.on = true;
-    r.x = this._out.x;
+    r.x = SKY.x;
     r.y = ROOF_Y;
-    r.z = this._out.z;
+    r.z = SKY.z;
     r.heading = BOW;
-    const can = CLIPS.climbOut && hero._clip;
-    const dur = can ? hero.duration('climbOut') : 1.2;
+    const can = !!(CLIPS.hatchOut && hero._clip);
+    const dur = HATCH6.duration;
     if (can) {
-      hero.playOnce('climbOut', { fade: 0.3 });
+      hero.playOnce('hatchOut', { fade: 0.3 });
       hero.setSpeed(0);
+      hero._clip.time = dur;
     }
-    const top = ROOF_Y + COAMING;
     const V = { hand: { L: this._handL, R: this._handR }, foot: { L: this._footL, R: this._footR } };
     const G = RUNGS;
     const topRung = Math.floor((G.top - G.bottom) / G.spacing + 1e-6);
     const at = { hand: { R: topRung, L: topRung }, foot: { L: topRung - 3, R: topRung - 4 } };
-    let feetOn = false;
     const c0 = this._clock;
     for (let s = 0; s < dur; ) {
       await this._wait(1 / 60);
       if (!this._still('made')) return;
       s = Math.min(dur, (this._clock - c0) * 0.85); // (a little slower than the way up: going down is careful)
-      const tt = dur - s;
-      if (can) hero._clip.time = tt;
-      climbOutOrigin(tt, _c);
-      const on = smoothstep(0.85, dur, tt);
-      r.x = lerp(SKY.x + _c.z, this._out.x, on);
-      r.z = lerp(SKY.z - _c.x, this._out.z, on);
-      r.y = top + _c.y - COAMING * smoothstep(1.0, 1.5, tt);
-      if (!feetOn && tt <= 0.75) {
-        // the legs are down in the opening: the feet find the top rungs
-        feetOn = true;
-        for (const side of ['L', 'R']) hero.setFootTarget(side, this._rungAt('foot', side, at.foot[side], at.foot[side], 0, V.foot[side]), { blend: 0.25 });
-      }
+      if (can) hero._clip.time = dur - s;
     }
+    // the feet are on the rungs the clip put them on: they stay there
+    for (const side of ['L', 'R']) hero.setFootTarget(side, this._rungAt('foot', side, at.foot[side], at.foot[side], 0, V.foot[side]), { blend: 0.05 });
     // cut: the room, from below: down the rungs
     this._toRoom();
     this._setShots(CLIMB_SHOTS);
@@ -1463,6 +1447,20 @@ export class Level6Wireless extends PartBase {
       }
       at.foot[side] = f1;
       at.hand[side] = h1;
+    }
+    // the last step: the left foot off the bottom rung down on to the floor beside the right, the knees taking it
+    {
+      const fl = at.foot.L;
+      const c2 = this._clock;
+      for (let u = 0; u < 1; ) {
+        await this._wait(1 / 60);
+        if (!this._still('made')) return;
+        u = Math.min(1, (this._clock - c2) / 0.55);
+        this._rungAt('foot', 'L', fl, -1, smoothstep(0, 0.7, u), V.foot.L);
+        r.y = -0.04 * Math.sin(Math.PI * smoothstep(0.55, 1, u)); // (a little give in the knees as it lands)
+      }
+      r.y = 0;
+      audio.play('stepDry', { volume: 0.9, pitch: 0.85 });
     }
     // on the floor: hands off the rungs, a step back from the ladder
     for (const side of ['L', 'R']) {

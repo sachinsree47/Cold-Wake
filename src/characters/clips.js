@@ -5490,6 +5490,111 @@ Object.assign(CLIPS, {
   slip: { loop: false, duration: 1.0, pose: (p, t, c, tmp) => keyed(p6SLIP_KEYS, p, t, c, tmp) },
   wireDrag: { loop: false, duration: DRAG6.duration, pose: (p, t, c, tmp) => keyed(p6DRAG_KEYS, p, t, c, tmp), handPole: [0.6, -0.7, -0.3] },
 });
+
+// hatchOut (2.0 s one-shot): from the top of a ladder up through a hatch on to a roof. ORIGIN: the middle of the
+// opening at the roof's level (the level keeps the group there throughout); +Z ahead, where the rungs are and where the
+// figure goes. The coaming's top is HATCH6.coam above the roof, its forward face HATCH6.edge ahead. Every hand and foot
+// is placed (IK) and stays where it is put until it moves: hands flat on the coaming, the press up, the right knee on
+// to the coaming, the left foot up a rung, the right knee down on the roof outside, the left foot brought through and
+// planted, standing up. Played backward (the level sets its time) it is the way down.
+export const HATCH6 = { coam: 0.32, edge: 0.36, rungZ: 0.2, footL: -0.87, footR: -1.17, stand: 0.84, duration: 2.0 };
+const p6_H1 = [0, 0, 0];
+const p6_H2 = [0, 0, 0];
+function p6HatchHands(p, y = HATCH6.coam + 0.025, z = HATCH6.edge - 0.03) {
+  for (const s of [1, -1]) palmAt(p, s, s * 0.2, y, z, -s * 0.15, 0, 1, 0, -1, 0, pole3(s > 0 ? p6_H1 : p6_H2, s * 0.8, -0.3, -0.5));
+}
+function p6KH0(p) {
+  // at the top of the rungs, head and shoulders in the opening, both hands flat on the coaming
+  p.hips(0, -0.33, 0.03);
+  p.pelvis(6, 0, 0);
+  p.foot(1, 0.13, HATCH6.footL, HATCH6.rungZ, 0, 10, pole3(p6_H1, 0.5, 0.1, 1));
+  p.foot(-1, -0.13, HATCH6.footR, HATCH6.rungZ, 0, -10, pole3(p6_H2, -0.5, 0.1, 1));
+  p.spine(6, 0, 0);
+  p.look(-24, 0, 0);
+  for (const s of [1, -1]) p.clav(s, 12, 6);
+  p6HatchHands(p);
+  p.grip(0, 0.25);
+  p.mouth = 0.4;
+}
+function p6KH1(p) {
+  // the press: arms straightening, the body up through the opening, the right foot driving on its rung
+  p.hips(0, 0.1, 0.1);
+  p.pelvis(18, 0, 0);
+  p.foot(1, 0.13, HATCH6.footL + 0.3, HATCH6.rungZ, 0, 10, pole3(p6_H1, 0.5, 0.2, 1));
+  p.foot(-1, -0.13, HATCH6.footR, HATCH6.rungZ, 30, -10, pole3(p6_H2, -0.5, 0.1, 1));
+  p.spine(12, 0, 0);
+  p.look(-30, 0, 0);
+  for (const s of [1, -1]) p.clav(s, -2, 6);
+  p6HatchHands(p);
+  p.grip(0, 0.25);
+  p.mouth = 1.3;
+}
+function p6KH2(p) {
+  // the right foot up on to the coaming's rim beside the hands, the left foot up on the top rung, the weight over them
+  p.hips(0, 0.52, 0.16);
+  p.pelvis(30, 0, 4);
+  p.foot(1, 0.13, HATCH6.footL + 0.6, HATCH6.rungZ, 0, 10, pole3(p6_H1, 0.5, 0.3, 1));
+  p.foot(-1, -0.14, HATCH6.coam + A + 0.01, HATCH6.edge - 0.12, 0, -6, pole3(p6_H2, -0.3, 0.4, 1));
+  p.spine(16, 0, 0);
+  p.look(-36, 0, 0);
+  for (const s of [1, -1]) p.clav(s, 6, 10);
+  p6HatchHands(p);
+  p.grip(0, 0.25);
+  p.mouth = 1.1;
+}
+function p6KH25(p) {
+  // up on the right foot, the left knee drawn up through the opening over the coaming
+  p.hips(0, 0.72, 0.36);
+  p.pelvis(26, 0, 0);
+  p.foot(-1, -0.14, HATCH6.coam + A + 0.01, HATCH6.edge - 0.12, 0, -6, pole3(p6_H2, -0.3, 0.4, 1));
+  p.foot(1, 0.15, HATCH6.coam + 0.22, HATCH6.edge + 0.02, 30, 10, pole3(p6_H1, 0.3, 0.5, 1));
+  p.spine(16, 0, 0);
+  p.look(-24, 0, 0);
+  for (const s of [1, -1]) p.clav(s, 6, 8);
+  p6HatchHands(p);
+  p.grip(0, 0.3);
+  p.mouth = 0.9;
+}
+function p6KH3(p) {
+  // the right knee down on the roof outside, the left foot brought through and planted ahead, hands to the left knee
+  // and the roof
+  p.hips(0, 0.5, 0.6);
+  p.pelvis(24, 0, 0);
+  p.foot(-1, -0.14, 0.09, HATCH6.edge + 0.1, 70, -6, pole3(p6_H2, -0.2, 0.1, 1));
+  p.foot(1, 0.15, A, HATCH6.stand + 0.05, 0, 10, pole3(p6_H1, 0.4, 0.2, 1));
+  p.spine(18, 0, 0);
+  p.look(-22, 0, 0);
+  p.clav(1, 8, 10);
+  p.clav(-1, 8, 10);
+  palmAt(p, 1, 0.17, 0.52, HATCH6.stand - 0.02, 0, -0.3, 1, 0, -1, 0.3, pole3(p6_H1, 0.8, -0.3, -0.4));
+  palmAt(p, -1, -0.32, 0.03, HATCH6.stand - 0.1, 0, 0, 1, 0, -1, 0, pole3(p6_H2, -0.8, 0.2, -0.4));
+  p.grip(0, 0.3);
+  p.mouth = 0.8;
+}
+function p6KH4(p) {
+  // up on the feet on the roof, into the wind
+  p.hips(0, p.rig.hipsY - 0.05, HATCH6.stand - 0.02);
+  p.pelvis(8, 0, 0);
+  p.foot(1, 0.13, A, HATCH6.stand + 0.06, 0, 10);
+  p.foot(-1, -0.13, A, HATCH6.stand - 0.06, 0, -10);
+  p.spine(8, 0, 0);
+  p.look(-8, 0, 0);
+  for (const s of [1, -1]) {
+    p.clav(s, 4, 4);
+    p.arm(s, 10, 14, 0, 24);
+  }
+  p.grip(0, 0.35);
+  p.mouth = 0.5;
+}
+const p6HATCH_KEYS = [
+  [0, p6KH0],
+  [0.5, p6KH1],
+  [0.95, p6KH2],
+  [1.25, p6KH25],
+  [1.55, p6KH3],
+  [HATCH6.duration, p6KH4],
+];
+Object.assign(CLIPS, { hatchOut: { loop: false, duration: HATCH6.duration, pose: (p, t, c, tmp) => keyed(p6HATCH_KEYS, p, t, c, tmp) } });
 // ================================================================================== END PART 6 (WP35) block
 
 // ===================================================================================== BEGIN PART 8 (WP37) block

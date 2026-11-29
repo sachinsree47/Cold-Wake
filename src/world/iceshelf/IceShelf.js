@@ -35,6 +35,7 @@
 // =====================================================================================================
 
 import * as THREE from 'three';
+import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ICESHELF } from '../../config.js';
 import { clamp, fbm2, lerp, RNG } from '../../core/mathx.js';
 import { Seascape, Iceberg, createIceChunk } from '../seascape/Seascape.js';
@@ -93,9 +94,9 @@ function faceX(z, y) {
   const calm = smooth(0.6, 1.6, Math.abs(z - S.climbZ));
   const big = fbm2(z * 0.3, y * 0.22, 4, 71) - 0.5;
   const flutes = fbm2(z * 1.4, y * 0.1, 3, 73) - 0.5;
-  const fine = fbm2(z * 3.5, y * 3.5, 2, 75) - 0.5;
+  const fine = fbm2(z * 1.5, y * 1.5, 2, 75) - 0.5; // (no finer than the 0.25 grid can carry: finer aliased into a tiled pattern)
   const notch = 0.22 * Math.exp(-(((y - 0.25) / 0.45) ** 2));
-  let x = e - 0.14 + (0.7 * big + 0.32 * flutes + notch) * (0.35 + 0.65 * calm) + 0.07 * fine - 0.18 * (1 - calm);
+  let x = e - 0.14 + (0.7 * big + 0.32 * flutes + notch) * (0.35 + 0.65 * calm) + 0.05 * fine - 0.18 * (1 - calm);
   x = clamp(x, e - 0.6, e + 0.42);
   // the top edge rounds over and back on to the shelf (the slab begins half a metre in)
   const lip = smooth(S.top - 0.55, S.top, y);
@@ -122,6 +123,7 @@ function colorIce(geo) {
   const WALL = new THREE.Color(0xa9cbdc);
   const DEEP = new THREE.Color(0x4f8ea6);
   const WET = new THREE.Color(0x2f5d6a);
+  const CRUSH = new THREE.Color(0xdfe9ee);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
@@ -133,6 +135,15 @@ function colorIce(geo) {
     c.lerp(SNOW, smooth(0.45, 0.85, ny) * (0.85 + 0.15 * mott));
     c.lerp(WET, 0.75 * (1 - smooth(-0.3, 1.0, y)));
     c.multiplyScalar(0.9 + 0.18 * streak);
+    // where the ship struck: the face round the scraped paint crushed white and gouged in long horizontal scores
+    {
+      const P = S.paint;
+      const near = smooth(P.length / 2 + 3, P.length / 2, Math.abs(z - P.z)) * smooth(-0.6, 0.2, y) * smooth(3.0, 2.2, y) * (x < S.edgeX + 1.2 ? 1 : 0);
+      if (near > 0) {
+        const score = Math.pow(Math.abs(Math.sin(y * 9.0 + fbm2(z * 0.4, y, 2, 87) * 3.0)), 10);
+        c.lerp(CRUSH, near * (0.45 + 0.4 * mott)).multiplyScalar(1 - near * 0.45 * score);
+      }
+    }
     col[i * 3] = c.r;
     col[i * 3 + 1] = c.g;
     col[i * 3 + 2] = c.b;
@@ -141,6 +152,178 @@ function colorIce(geo) {
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   return geo;
+}
+
+
+/**
+ * The berg itself, behind the shelf (replaces the film's low faceted berg here and hides the shelf's rising back): an
+ * irregular towering mass, wider than it is deep, with sloping shoulders and pinnacles on top, fractured into facets
+ * (the displacement is terraced: flat broken faces and steps between them), blue in its hollows and cracks, snow on
+ * every upward face, undercut where the swell has worn it at the waterline. One indexed mesh, smooth-shaded except at
+ * the breaks.
+ */
+function buildBergMass() {
+  const C = new THREE.Vector3(62, 0, 4);
+  const RX = 34;
+  const RY = 31;
+  const RZ = 40;
+  let g = new THREE.IcosahedronGeometry(1, 64);
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  g = mergeVertices(g, 1e-5);
+  const pos = g.attributes.position;
+  const d = new THREE.Vector3();
+  const disp = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    d.fromBufferAttribute(pos, i).normalize();
+    const up = Math.max(0, d.y);
+    // broad lumps (sloping shoulders), then broken into facets: terraced noise gives flat faces and steps
+    const n1 = fbm2(d.x * 1.6 + d.y * 0.7 + 3, d.z * 1.6 - d.y * 0.9 + 1, 4, 41);
+    const n2 = fbm2(d.x * 4.2 + 7, d.z * 4.2 + d.y * 3.1, 3, 43);
+    const tf = n2 * 5 - Math.floor(n2 * 5);
+    const terr = (Math.floor(n2 * 5) + smooth(0.55, 1, tf)) / 5; // flat faces, and the steps between them sloped, not knife edges
+    // and sheared: great planar breaks (a few broad bands of the direction quantised), so the sides read as fractured
+    // cliffs, not a blob
+    const shear = Math.floor((d.x * 0.8 + d.z * 0.6 + 0.4 * n1) * 5) / 5;
+    let r = 0.9 + 0.3 * n1 + 0.2 * terr + 0.06 * shear;
+    // pinnacles and a ragged skyline on the top (ridged noise, only upward)
+    const rid = 1 - Math.abs(2 * fbm2(d.x * 2.6 + 11, d.z * 2.6 + 5, 3, 47) - 1);
+    r += up * up * (0.42 * Math.pow(rid, 3) + 0.12 * n2);
+    // the side facing the shelf leans back (its front stays behind the shelf's edge, enclosing the shelf's rise)
+    if (d.x < 0) r *= 1 - 0.06 * up;
+    disp[i] = r;
+    let x = C.x + d.x * RX * r;
+    let y = d.y * RY * r;
+    let z = C.z + d.z * RZ * r;
+    // keep its foot off the near shelf: nothing comes nearer the edge than x 27
+    if (x < 27) x = 27 + (x - 27) * 0.15;
+    // the waterline notch where the swell has worn it (pulled in toward the middle)
+    const notch = 1.6 * Math.exp(-(((y - 0.4) / 1.1) ** 2)) * (0.6 + 0.4 * n2);
+    const hx = x - C.x;
+    const hz = z - C.z;
+    const hl = Math.hypot(hx, hz) || 1;
+    x -= (hx / hl) * notch;
+    z -= (hz / hl) * notch;
+    // the bottom: flat, well under the sea
+    if (y < -6) y = -6 - (y + 6) * 0.05;
+    pos.setXYZ(i, x, y, z);
+  }
+  g.computeVertexNormals();
+  const nor = g.attributes.normal;
+  const col = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  const SNOW = new THREE.Color(0xf1f5f8);
+  const WALL = new THREE.Color(0xb3d2e0);
+  const BLUE = new THREE.Color(0x3f86a8);
+  const DEEP = new THREE.Color(0x1f5f80);
+  const WET = new THREE.Color(0x2b5a68);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ny = nor.getY(i);
+    // hollows: where the surface sits in from its neighbours' trend (low displacement) the ice shows its blue
+    const hollow = clamp((1.02 - disp[i]) * 4, 0, 1);
+    const crack = Math.pow(1 - Math.abs(2 * fbm2(x * 0.09 + z * 0.05, y * 0.11, 3, 51) - 1), 6);
+    const streak = fbm2(x * 0.3 + z * 0.3, y * 0.04, 3, 53);
+    c.copy(WALL).lerp(BLUE, clamp(0.25 * hollow + 0.5 * (streak - 0.45), 0, 1));
+    c.lerp(DEEP, clamp(crack * 0.85 + hollow * 0.35, 0, 1));
+    c.lerp(SNOW, smooth(0.5, 0.88, ny) * (0.75 + 0.25 * streak));
+    c.lerp(WET, 0.8 * (1 - smooth(-0.5, 2.2, y)));
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeBoundingSphere();
+  const mat = new THREE.MeshStandardMaterial({ name: 'iceshelf:berg', vertexColors: true, roughness: 0.72, metalness: 0, emissive: new THREE.Color(0x0b1c26), emissiveIntensity: 1 });
+  const m = new THREE.Mesh(g, mat);
+  m.name = 'iceshelf:bergMass';
+  m.receiveShadow = true;
+  return m;
+}
+
+/**
+ * The shelf disguised as the berg's own foot (added geometry only: nothing the level reads changes): irregular ice
+ * masses wrapped over the shelf's square ends and running into the berg and the sea, buttresses and hollows along the
+ * seaward face away from the boat, the paint and the climb, broken blocks and an uneven overhanging rim on the parts of
+ * the top edge nobody walks on. Coloured as the berg (snow up, blue in hollows, dark wet at the waterline). One mesh.
+ */
+function buildShelfFoot() {
+  const parts = [];
+  const blob = (cx, cy, cz, rx, ry, rz, seed, detail = 18) => {
+    let g = new THREE.IcosahedronGeometry(1, detail);
+    g.deleteAttribute('normal');
+    g.deleteAttribute('uv');
+    g = mergeVertices(g, 1e-5);
+    const p = g.attributes.position;
+    const d = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      d.fromBufferAttribute(p, i).normalize();
+      const n1 = fbm2(d.x * 1.8 + seed, d.z * 1.8 - d.y + seed * 0.3, 4, 61 + seed);
+      const n2 = fbm2(d.x * 4.5 + seed, d.z * 4.5 + d.y * 3, 3, 67 + seed);
+      const tf = n2 * 4 - Math.floor(n2 * 4);
+      const r = 0.82 + 0.4 * n1 + 0.14 * ((Math.floor(n2 * 4) + smooth(0.55, 1, tf)) / 4);
+      let y = cy + d.y * ry * r;
+      if (y < -4) y = -4 - (y + 4) * 0.05;
+      p.setXYZ(i, cx + d.x * rx * r, y, cz + d.z * rz * r);
+    }
+    g.computeVertexNormals();
+    parts.push(g);
+  };
+  const T = S.top;
+  // the two square ends: masses wrapped over them, from the sea up over the top and back into the berg
+  for (const sz of [-1, 1]) {
+    const z0 = sz * (S.halfZ + 2.2);
+    blob(2.5, 0.8, z0, 4.2, 4.6, 4.0, sz > 0 ? 1 : 2);
+    blob(9, 1.2, z0 + sz * 0.6, 6.5, 4.8, 4.4, sz > 0 ? 3 : 4);
+    blob(18, 1.5, z0 + sz * 0.3, 7.5, 5.2, 4.8, sz > 0 ? 5 : 6);
+    blob(27, 3.5, z0 - sz * 0.5, 7, 7.5, 5.5, sz > 0 ? 7 : 8);
+    blob(1.0, -0.4, z0 - sz * 2.4, 2.4, 2.4, 2.6, sz > 0 ? 9 : 10, 14);
+  }
+  // buttresses and a broken overhanging rim along the seaward face where nobody is (z > 6 and z < -9)
+  const away = [-14.2, -12.6, -11.0, -9.6, 6.6, 8.2, 9.9, 11.6, 13.4];
+  away.forEach((z, k) => {
+    const w = 0.9 + ((k * 37) % 5) * 0.12;
+    blob(S.edgeX - 0.55, 1.2 + (k % 3) * 0.3, z, 1.0 + 0.2 * (k % 2), 2.6 + 0.4 * (k % 3), w, 20 + k, 12);
+    blob(S.edgeX + 0.5, T + 0.12, z + 0.4, 1.1, 0.42 + 0.12 * (k % 2), 1.0 + 0.15 * (k % 3), 40 + k, 10);
+  });
+  // a few broken blocks lying on the top at the far ends of the edge
+  for (const [x, z, r, k] of [[3.2, -13.0, 0.55, 0], [4.4, -11.8, 0.4, 1], [3.6, 12.4, 0.6, 2], [5.0, 13.6, 0.45, 3]]) blob(x, T + r * 0.4, z, r * 1.3, r, r * 1.1, 60 + k, 8);
+  const g = mergeGeometries(parts);
+  for (const p of parts) p.dispose();
+  // the berg's colouring
+  const pos = g.attributes.position;
+  const nor = g.attributes.normal;
+  const col = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  const SNOW = new THREE.Color(0xf1f5f8);
+  const WALL = new THREE.Color(0xb3d2e0);
+  const BLUE = new THREE.Color(0x3f86a8);
+  const DEEP = new THREE.Color(0x1f5f80);
+  const WET = new THREE.Color(0x2b5a68);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ny = nor.getY(i);
+    const crack = Math.pow(1 - Math.abs(2 * fbm2(x * 0.3 + z * 0.2, y * 0.4, 3, 71) - 1), 6);
+    const streak = fbm2(x * 0.6 + z * 0.6, y * 0.1, 3, 73);
+    c.copy(WALL).lerp(BLUE, clamp(0.55 * (streak - 0.4), 0, 1));
+    c.lerp(DEEP, crack * 0.75);
+    c.lerp(SNOW, smooth(0.5, 0.88, ny) * (0.75 + 0.25 * streak));
+    c.lerp(WET, 0.8 * (1 - smooth(-0.5, 1.6, y)));
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeBoundingSphere();
+  const mat = new THREE.MeshStandardMaterial({ name: 'iceshelf:foot', vertexColors: true, roughness: 0.72, metalness: 0, emissive: new THREE.Color(0x0b1c26), emissiveIntensity: 1 });
+  const m = new THREE.Mesh(g, mat);
+  m.name = 'iceshelf:shelfFoot';
+  m.receiveShadow = true;
+  return m;
 }
 
 function iceMaterial() {
@@ -226,6 +409,13 @@ export class IceShelf {
     this.berg.group.rotation.y = Math.PI; // its steep face toward the shelf
     this.group.add(this.berg.group);
     this.berg.material.color.setRGB(0.86, 0.88, 0.9);
+    // (the film's berg is kept for its ice material, which the loose lumps share; what stands behind the shelf is the
+    // towering mass built here)
+    this.berg.group.visible = false;
+    this.bergMass = buildBergMass();
+    this.group.add(this.bergMass);
+    this.shelfFoot = buildShelfFoot();
+    this.group.add(this.shelfFoot);
 
     // ---- the shelf: a grid, fine near the edge
     this._buildShelf();
@@ -320,6 +510,16 @@ export class IceShelf {
     this.shelf.receiveShadow = true;
     this.shelf.castShadow = false; // (a heightfield shadowing itself under a low sun is all acne)
     this.group.add(this.shelf);
+    // the ice broken off where she struck: big crushed blocks at the foot aft of the scraped paint
+    for (const [z, sz, k] of [[-8.6, 1.5, 0], [-7.4, 1.1, 1], [-9.6, 0.9, 2], [-10.4, 1.3, 3]]) {
+      const m = createIceChunk(sz, 300 + k);
+      m.material = this.berg.material;
+      m.position.set(edgeX(z) - 0.8 - 0.3 * k, -0.05, z);
+      m.rotation.set(0.3 * k, k * 1.3, 0.2);
+      m.castShadow = true;
+      this.group.add(m);
+      (this._crushed ||= []).push(m);
+    }
     // loose ice: lumps along the foot of the edge and round the boat's bow, never in the climb
     this._chunks = [];
     const rng = new RNG(5);
@@ -682,7 +882,12 @@ export class IceShelf {
     this.oars.dispose();
     this.mats.dispose();
     for (const c of this._chunks) c.geometry.dispose();
+    for (const c of this._crushed || []) c.geometry.dispose();
     this.shelf.geometry.dispose();
+    this.bergMass.geometry.dispose();
+    this.bergMass.material.dispose();
+    this.shelfFoot.geometry.dispose();
+    this.shelfFoot.material.dispose();
     this.face.geometry.dispose();
     this.iceMat.dispose();
     this.dryMask.geometry.dispose();

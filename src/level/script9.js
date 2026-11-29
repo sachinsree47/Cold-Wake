@@ -28,10 +28,10 @@ export const BEATS9 = [
   'dawn', // in the boat against the ice at first light; the paint: "That's her paint. ...It's the ice."
   'locker', // the boat's locker; the pistol
   'load1', // the first cartridge, with numb fingers
-  'fire1', // the first flare: nothing answers
-  'thud', // the engines, beyond the berg's shoulder; "One left."                          (checkpoint 'climb')
-  'climb', // up the wall of ice from the gunwale
-  'load2', // on the top: the last cartridge                                                 (checkpoint 'shelf')
+  'climb', // up the wall of ice from the gunwale, the loaded pistol in the belt              (checkpoint 'climb')
+  'fire1', // on the top: the first flare, straight up: nothing answers
+  'thud', // the engines, out over the sea                                                  (checkpoint 'shelf')
+  'load2', // on the top: the last cartridge
   'fire2', // the helicopter searching: the flare where its crew will see it
   'seen', // the searchlight swings round; it comes in over the boat
   'tom', // the crewman down on the wire for Tom: hand to hand, up together
@@ -69,7 +69,7 @@ export const LOCKER9 = { px: 150 };
 export const LOAD9 = { breakPx: 100, seatR: 0.35, snapPx: 90, snapIn: 0.7, limit: 7, dropFor: 2.2 };
 
 /** Aiming (degrees): `perPx` a pixel; the waver `wobble0` warm .. `wobble` cold, times `steady` with Shift. */
-export const AIM9 = { perPx: 0.12, wobble0: 1.2, wobble: 4.5, steady: 0.25, minPitch: 22, yawTol: 13, pitchMin: 12, pitchMax: 70, lowerMax: -15 };
+export const AIM9 = { perPx: 0.22, wobble0: 1.2, wobble: 4.5, steady: 0.25, minPitch: 76, yawTol: 35, pitchMin: 76, pitchMax: 90, lowerMax: -15 };
 
 /**
  * The search: the helicopter flies a line at `range` m, `height` m up, `speed`, from bearing `from` to `to` (degrees,
@@ -96,7 +96,10 @@ export const LINES9 = {
   paint: "That's her paint.",
   ice: "...It's the ice.",
   tomHit: 'Is that what hit us?',
-  locker: 'There. A pistol in every boat.',
+  manGone: "She's gone. She just... went under. All those people.",
+  womanWhat: 'What are we going to do?',
+  manNobody: "Nobody's coming. Not out here. Not in time.",
+  locker: "There's a flare pistol in every boat! In the locker!",
   fingers: "My fingers... I can't feel them.",
   drop: 'No-- pick it up.',
   somebody: 'Come on. Somebody.',
@@ -104,7 +107,8 @@ export const LINES9 = {
   engines: 'Engines...',
   tomWhere: 'Where?',
   behind: "Behind the ice. They'll never see it from down here.",
-  oneLeft: 'One left. Stay in the boat, Tom. Hold on to the bird.',
+  oneLeft: 'One left.',
+  stay: 'Stay in the boat, Tom. I have to get up high.',
   tomGo: "Don't be long.",
   there: 'There. There!',
   missed: 'No... no, come back!',
@@ -136,8 +140,8 @@ export const HINTS9 = {
   break: 'Hold the button and pull the mouse DOWN: break it open',
   seat: 'Hold the button on the cartridge and drag it into the breech',
   snap: 'Hold the button and flick the mouse UP: snap it shut',
-  aim: 'Move the mouse: aim high. Hold SHIFT: steady the arm. Click: fire',
-  track: 'Listen. Turn toward the engines with the mouse. SHIFT steadies. Click: fire where they will see it',
+  aim: 'Push the mouse UP until the arm is straight overhead. Hold SHIFT: steady it. Click: fire',
+  track: 'Listen: turn to face the engines (move the mouse sideways), the arm straight up, SHIFT to steady, click: fire',
   catch: 'Hold the button where the rung will swing past: the hand closes on it',
   climbL: 'Hold the button and pull the mouse DOWN: up the rungs',
   lurch: 'It lurches: HOLD SHIFT',

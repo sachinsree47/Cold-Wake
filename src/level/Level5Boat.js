@@ -120,7 +120,10 @@ const PROP_EASE = 0.35; // seconds a prop takes from one holder to the next
 // at the bow wall (0.56 from the end)
 const TOM_SIT = 0.03; // (sitBoat's origin 0.52 from the bow end: any further forward his ducked head goes through it)
 const TOM_LIE = -0.01;
-const TOM_HAUL = { x: 0.3, z: 0.32 }; // where the boy kneels to hold Ward's collar: from the rim, forward and to starboard
+const TOM_HAUL = { x: 0.2, z: 0.18 }; // where the boy kneels at the lip to take Ward's hand: from the rim, forward, a little to starboard (Ward rolls out to port)
+// where their hands meet and hold, from the rim (passage-local): just over the lip, in front of the boy's knees;
+// it comes back toward him and up as he leans back and Ward hauls
+const HOLD = { x: 0.07, y: 0.1, z: 0.04, back: 0.12, up: 0.1 };
 // hanging from the lay-light's rim (the `hang` clip: its origin the hands, palms +-0.08, feet 1.98 below): the hands
 // a little aft of the rim's marker, the body swung a few degrees aft off the well's forward wall; hauled, the body
 // comes up `up` toward the hands (the arms bend), which is where climbOut starts (its feet 1.55 under the rim)
@@ -2428,7 +2431,7 @@ export class Level5Boat extends PartBase {
     // FILM BEAT: the boy goes up through the lay-light. From the deck above, forward of the opening and off to port,
     // looking down and aft into it: Ward stands up into the light with the boy, lifts him by the waist, and the boy
     // wriggles out over the rim and turns round on his knees to look back down.
-    this._cutTo(rim.x + 1.55, UPPER + 1.25, -0.95, rim.x - 0.45, UPPER + 0.05, 0.05, 56, true);
+    this._cutTo(rim.x + 1.2, UPPER + 0.85, -0.85, rim.x - 0.4, rim.y + 0.12, 0.0, 54, true); // (close and low: his hands on the boy, the boy's hands on the rim)
     // Ward gets up off his knees and stands, his feet under the opening (the move eased with the clip's fade)
     const zFrom = hero.group.position.z;
     const zTo = rim.x - (POSES.LIFTUP?.rim?.[2] ?? 0.5) - (STOP_X - HALF.length + 0.5);
@@ -2463,15 +2466,22 @@ export class Level5Boat extends PartBase {
     const path = POSES.wriggleOutOrigin;
     const from = c.position.clone();
     if (has) tom.playOnce('wriggleOut', { fade: 0.1 });
-    hero.setHandTarget('L', null, { blend: 0.3 });
-    hero.setHandTarget('R', null, { blend: 0.3 });
-    hero.setAct(0.2);
+    hero.setAct(0.6);
+    let pushing = true;
     const drop = rim.y - UPPER;
     if (!(await this._run(dur, 'lift', (s, k) => {
       if (path) {
         path(s, _c);
         const end = smoothstep(0, 0.25, k); // (from where the lift left his hips into the clip's path)
         c.position.set(lerp(from.x, rim.x + _c.z, end), rim.y + _c.y - drop * smoothstep(0.12, 0.45, _c.z), lerp(from.z, rim.z - _c.x, end));
+        // (her cupped hands go up with his foot as he gets his knee over, then let go)
+        if (pushing && s < 0.55) this._liftHands(1);
+        else if (pushing) {
+          pushing = false;
+          hero.setHandTarget('L', null, { blend: 0.4 });
+          hero.setHandTarget('R', null, { blend: 0.4 });
+          hero.setAct(0.2);
+        }
       } else c.position.set(lerp(from.x, rim.x + 0.5, k), lerp(from.y, UPPER, smoothstep(0, 0.6, k)), from.z);
       c.heading = BOW; // (the clip turns him round to face the opening)
     }))) return;
@@ -2482,6 +2492,10 @@ export class Level5Boat extends PartBase {
       const w = smoothstep(0, 1, k);
       c.position.set(lerp(kneel.x, haul.x, w), UPPER, lerp(kneel.z, haul.z, w));
     }))) return;
+    // braced on his knees facing the opening, ready to heave back (the same facing the wriggle ended in)
+    c.heading = AFT;
+    tom.play(this._clip(tom, 'haulCollar', 'crouch'), { fade: 0 });
+    tom.setAct(0.3);
     // and the ship lurches: the sea comes up the passage, and takes the boat from under him
     audio.play('groan', { intensity: 1 });
     audio.play('rumble', { intensity: 1 });
@@ -2504,6 +2518,7 @@ export class Level5Boat extends PartBase {
     const b = this.boat;
     const set = this.set;
     const rim = this._rimAt;
+    this._holdHands = false;
     // from above the aft end of the opening, looking forward and down: his back and his hands on the rim, the boy
     // beyond on his knees, the boat going away under the deck head below
     this._cutTo(rim.x - 1.55, UPPER + 1.45, -0.35, rim.x - 0.05, rim.y - 0.55, 0.05, 58);
@@ -2533,15 +2548,44 @@ export class Level5Boat extends PartBase {
     });
   }
 
+  /** Ward's hands on the boy: under his arms (k < 0.5), then both cupped under his right foot (k >= 0.5). */
+  _liftHands(k) {
+    const hero = this.hero;
+    const tom = this.tom;
+    const across = _s0.set(0, 0, 1).applyQuaternion(this.room.getWorldQuaternion(_q));
+    if (k < 0.5) {
+      tom.getBonePosition('chest', _c);
+      this._handL.copy(_c).addScaledVector(across, -0.13).y -= 0.08;
+      this._handR.copy(_c).addScaledVector(across, 0.13).y -= 0.08;
+    } else {
+      tom.getBonePosition('footR', _c);
+      this._handL.copy(_c).addScaledVector(across, -0.045).y -= 0.05;
+      this._handR.copy(_c).addScaledVector(across, 0.045).y -= 0.05;
+    }
+    const sw = k < 0.5 ? 'arms' : 'foot';
+    const blend = this._liftGrip !== sw ? 0.3 : 0.12;
+    this._liftGrip = sw;
+    hero.setHandTarget('L', this._handL, { blend, grip: 0.8 });
+    hero.setHandTarget('R', this._handR, { blend, grip: 0.8 });
+  }
+
   /** Ward's palms on the lay-light's forward rim, a shoulder's width apart (blend: seconds). */
   _rimHands(blend = 0.2) {
     const rim = this._rimAt || this._local(this.set.laylight.rim, (this._rimAt = new THREE.Vector3()));
     const hero = this.hero;
-    // (he faces the bow: his left hand is to port)
-    this.set.group.localToWorld(this._handL.set(rim.x - 0.02, rim.y + 0.01, rim.z - HANG.half));
+    // (he faces the bow: his left hand is to port; held by the boy, it is up over the lip in both of his)
+    if (this._holdHands) this.set.group.localToWorld(this._handL.copy(this._holdAt()));
+    else this.set.group.localToWorld(this._handL.set(rim.x - 0.02, rim.y + 0.01, rim.z - HANG.half));
     this.set.group.localToWorld(this._handR.set(rim.x - 0.02, rim.y + 0.01, rim.z + HANG.half));
     hero.setHandTarget('L', this._handL, { blend, grip: 1 });
     hero.setHandTarget('R', this._handR, { blend, grip: 1 });
+  }
+
+  /** Where Ward's left hand is held by the boy (passage-local), by how far the haul has gone. */
+  _holdAt() {
+    const rim = this._rimAt;
+    const k = this.haulTask?.progress ?? 0;
+    return (this._holdV ||= new THREE.Vector3()).set(rim.x + HOLD.x + HOLD.back * k, rim.y + HOLD.y + HOLD.up * k, rim.z + HOLD.z);
   }
 
   /** Hanging from the rim by the hands, the well filling under him: taken with the mouse, hauled out by strokes. */
@@ -2555,6 +2599,7 @@ export class Level5Boat extends PartBase {
     this._pose = 'hang';
     this._hangT = 0;
     this._hangY = 0;
+    this._holdHands = false;
     if (!this._rigged) {
       // off the boat: the figure hangs from the rim (the `hang` pose's origin is the hands)
       hero.group.updateWorldMatrix(true, false);
@@ -2603,15 +2648,28 @@ export class Level5Boat extends PartBase {
     hero.setExpression?.(held ? 'strain' : 'fear', held ? 0.5 + 0.5 * t.progress : 0.8);
     tom.setExpression?.('effort', held ? 0.6 + 0.4 * t.progress : 0.5);
     hero.setWetLevel(1.45);
-    // the boy has him by the collar with both hands (world points, a hand's width apart across the passage)
-    hero.getBonePosition('chest', _c);
-    this._tomL.set(_c.x, _c.y + 0.16, _c.z);
-    this._tomR.set(_c.x, _c.y + 0.16, _c.z);
-    _a.set(0, 0, 0.09).applyQuaternion(this.room.getWorldQuaternion(_q));
-    this._tomL.add(_a);
-    this._tomR.sub(_a);
-    tom.setHandTarget('L', this._tomL, { blend: 0.25, grip: 1 });
-    tom.setHandTarget('R', this._tomR, { blend: 0.25, grip: 1 });
+    // hand to hand: once Ward has the rim, his left hand goes up over the lip into the boy's; the boy holds it by the
+    // hand and the wrist with both of his (a hand's width apart along Ward's forearm) and leans back with the haul
+    if (held && !this._holdHands) {
+      this._holdHands = true;
+      this._rimHands(0.45);
+    }
+    if (this._holdHands) {
+      hero.getBonePosition('handL', _c);
+      _a.set(-0.05, -0.03, 0).applyQuaternion(this.room.getWorldQuaternion(_q)); // (down the forearm: aft and down)
+      this._tomL.copy(_c).add(_s1.set(0, 0.035, 0));
+      this._tomR.copy(_c).add(_a);
+      tom.setHandTarget('L', this._tomL, { blend: 0.35, grip: 1 });
+      tom.setHandTarget('R', this._tomR, { blend: 0.35, grip: 1 });
+      tom.setAim?.(0, -10 - 15 * t.progress); // (leaning back with his whole weight)
+    } else {
+      // reaching down for it
+      this.set.group.localToWorld(this._tomL.copy(this._holdAt()).add(_s1.set(0, 0.05, 0.05)));
+      this.set.group.localToWorld(this._tomR.copy(this._holdAt()).add(_s1.set(0, 0.05, -0.05)));
+      tom.setHandTarget('L', this._tomL, { blend: 0.4, grip: 0.3 });
+      tom.setHandTarget('R', this._tomR, { blend: 0.4, grip: 0.3 });
+    }
+    this._holdErr = Math.max(tom.handError('L'), tom.handError('R'), hero.handError('L'));
     tom.setAct(held ? 0.5 + 0.5 * t.progress : 0.3);
     if (t.cue === 'grip') {
       audio.play('uiConfirm', { volume: 0.7 });
@@ -2622,7 +2680,8 @@ export class Level5Boat extends PartBase {
       audio.play('creak', { intensity: 0.5, pitch: 1.3 });
     }
     if (t.slip === 'released' && was === 'held') {
-      // let go: back down into the well
+      // let go: back down into the well (and out of the boy's hands)
+      this._holdHands = false;
       this._slips++;
       this._lost = 'well';
       this._hurt(HAUL.fall, 'fall');
@@ -3148,7 +3207,7 @@ export class Level5Boat extends PartBase {
     const hero = this.hero;
     const b = this.boat;
     // the light that goes with them once the lamps are out: behind and above, so that they are never a black shape
-    const dark = this.set.lamps.main < 0.5 && !this._upper && !this._board.on;
+    const dark = this.set.lamps.main < 0.5 && !this._upper && !this._board.on && this._pose !== 'hang'; // (no fill in the well while he hangs: it shone up off the water in the middle of the picture)
     this.glow.intensity = damp(this.glow.intensity, dark ? (b.aboard ? GLOW.boat : GLOW.dark) : 0, 4, dt > 0 ? dt : 1);
     if (this._glowAt) {
       // (a film beat lights its own subject: from the lens's side)
@@ -3213,7 +3272,9 @@ export class Level5Boat extends PartBase {
       if (f && w < 1) _a.set(lerp(f.x, _a.x, w), lerp(f.y, _a.y, w), lerp(f.z, _a.z, w));
       c.position.copy(_a);
       c.heading = BOW;
-      // (Ward's palms on his waist are liftThrough's own, worked out on the boy at this path)
+      // Ward's hands on him the whole way: under his arms for the lift, then (as his hands reach the rim) cupped under
+      // his right foot for the last push up
+      this._liftHands(k);
     }
     const p = this.player.position;
     const near = where === 'follow' && Math.hypot(c.position.x - p.x, c.position.z - p.z) < 2.2 && c.speed < 0.3 && this.phase !== 'fuses';
@@ -3249,7 +3310,12 @@ export class Level5Boat extends PartBase {
       if (this._pose === 'lie') aim = this._aim.set(b.x - 0.7, this._ceilAt(b.x - 0.7) - 0.02, b.z);
       else if (this._pose === 'strike') this._local(set.laylight.anchor, (aim = this._aim));
       else aim = this._aim.set(b.x + 4.5, Math.max(0, set.water.levelAt(b.x + 4.5)) + 0.45, b.z * 0.4);
-    } else if (this._tomWhere === 'upper') this._local(set.laylight.rim, (aim = this._aim));
+    } else if (this._tomWhere === 'upper') {
+      // (his hands busy on Ward's: the torch in his fist points down at the deck in front of his knees, away from the well)
+      const cp = this.companion.position;
+      if (this.phase === 'hang' || this.phase === 'out' || this._pose === 'hang') aim = this._aim.set(cp.x + 0.7, UPPER, cp.z + 0.1);
+      else this._local(set.laylight.rim, (aim = this._aim));
+    }
     // pitch dark: the boy is frightened and his light wavers
     if (aim && this._pitchDark() && this._tomWhere === 'boat') aim = this._aim.add(_c.set(0, 0.08 * Math.sin(this._clock * 3.7), 0.1 * Math.sin(this._clock * 2.3)));
     const afraid = this._pitchDark() && this._tomWhere === 'boat' && this.phase !== 'launch';
@@ -3257,6 +3323,7 @@ export class Level5Boat extends PartBase {
       this._tomAfraid = afraid;
       this.tom.setExpression?.(afraid ? 'fear' : null, 0.8);
     }
+    torch.spillIntensity = this._pose === 'hang' ? 0.2 : 1.6; // (its glow round his hands shone back off the water in the well)
     torch.carry(this.tom, this.room, aim, dt);
   }
 

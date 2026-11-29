@@ -78,7 +78,15 @@ const crossed = (a, b, m) => a < m && b >= m;
 const CATCH_RUNG = 20;
 const PER_PULL = 2;
 const TOP_RUNG = 2;
-const OPENING = 3.0; // seconds of the opening cards before the dawn film runs
+const OPENING = 3.0;
+/** The survivors (her frame: x toward the bow; yaw 0 = facing the bow, PI = aft). Between her thwarts, never in one. */
+const CROWD = [
+  { seed: 3, x: 0.55, z: 0.22, yaw: Math.PI, clip: 'duckBoat', act: 0.35, voice: { speaker: 'A man', role: 'man' } },
+  { seed: 8, x: 0.55, z: -0.24, yaw: Math.PI, clip: 'duckBoat', act: 0.55, voice: { speaker: 'A woman', role: 'woman' } },
+  { seed: 13, x: 1.58, z: 0.2, yaw: Math.PI, clip: 'duckBoat', act: 0.2, voice: { speaker: 'An old man', role: 'man' } },
+  { seed: 21, x: 1.58, z: -0.22, yaw: Math.PI + 0.4, clip: 'duckBoat', act: 0.7, voice: { speaker: 'A woman', role: 'woman' } },
+  { seed: 30, x: 2.62, z: 0.0, yaw: Math.PI, clip: 'idle', act: 0, voice: { speaker: 'A seaman', role: 'man' } },
+]; // seconds of the opening cards before the dawn film runs
 const LIFT_MOUNT = LIFT.mountAt; // from here in mountShoulders the boy sits on the adult's mount('shoulders')
 /** In the boat (her frame, x toward the bow, z to starboard): where they are. */
 // (her thwarts are at x -2.1, -1.05, 0, 1.05, 2.1, 0.24 wide: everyone keeps between them, nobody walks through one)
@@ -194,6 +202,15 @@ export class Level9Flare extends PartBase {
     this.crew.setGroundShadow?.(0);
     shadows(this.crew);
     this.scene.add(this.crew.group);
+    // the others who got away in her: huddled on her boards forward of Tom and Ward, cold, watching
+    this.crowd = CROWD.map((c) => {
+      const h = new Humanoid({ preset: 'passenger', seed: c.seed });
+      h.setGroundShadow?.(0);
+      h.group.traverse((o) => o.isMesh && (o.castShadow = true));
+      h.play(c.clip, { fade: 0 });
+      this.scene.add(h.group);
+      return { h, ...c };
+    });
     this.crew.group.visible = false;
     // Humanoid reads a hand or foot target's vector every frame (it keeps the reference): this level computes its targets
     // in shared scratch vectors, so every figure keeps its own copy of each target, taken when it is set
@@ -308,15 +325,15 @@ export class Level9Flare extends PartBase {
     if (beat === 'dawn') {
       this._intro();
     } else if (beat === 'thud') {
-      // taken up again after the first flare: in the boat, the pistol in hand, one cartridge left
+      // taken up again before the climb: in the boat, the pistol loaded, one cartridge in a pocket
       L.setOpen(1);
-      this._flares = 1;
       this._takePistol();
       this.cart.group.visible = false;
+      this.cart2.group.visible = false;
+      this.pistol.setLoaded(true);
       this._inBoat(L.standLocal, Math.PI);
       this.hero.play('idle', { fade: 0 });
-      saveCheckpoint('climb', this.health.value);
-      this._thudStart();
+      this._stepStart();
     } else if (beat === 'load2') {
       L.setOpen(1);
       this._flares = 1;
@@ -371,6 +388,7 @@ export class Level9Flare extends PartBase {
     else if (p === 'lifted' || p === 'credits') this._updateLifted(dt, prev);
     if (this._search && (p === 'track' || p === 'flare' || p === 'missed' || p === 'load' || p === 'drop')) this._flySearch(dt);
     this._placeTom(dt);
+    this._placeCrowd(dt);
     this._applyWorld(dt);
     this._updateHealth(dt);
     this._danger(dt, PLAYING.has(this.phase) ? (1 - smoothstep(0, COLD9.low, this.cold)) * 0.7 : 0);
@@ -378,11 +396,15 @@ export class Level9Flare extends PartBase {
     this._updateCursor();
     this.hero.update(dt);
     this.tom.update(dt);
+    if (this._crewAtDoor && (this.phase === 'move' || this.phase === 'catch' || this.phase === 'caught' || this.phase === 'ladder')) this._placeCrewAtDoor();
     if (this.crew.group.visible) this.crew.update(dt);
     this.hero.getBonePosition('hips', this._hips);
     this._placeProps();
     this._placeCamera(dt);
     this.set.update(dt, this._clock, this.camera);
+    // (the flare overhead, close: its light at the set's strength blew the bloom out over the ice)
+    this.set.flare.light.intensity *= 0.45;
+    this.set.flare.shadowLight.intensity *= 0.35;
   }
 
   _readPointer(dt) {
@@ -461,6 +483,13 @@ export class Level9Flare extends PartBase {
     this._after(Math.min(d, 2.2), () => this.tom.setTalking?.(false));
   }
 
+  _crowdSay(i, text, d) {
+    const c = this.crowd[i];
+    this._say(text, d, false, c.voice);
+    c.h.setTalking?.(true);
+    this._after(Math.min(d, 2.4), () => c.h.setTalking?.(false));
+  }
+
   _wardSay(text, d = 2.4, urgent = false) {
     this._say(text, d, urgent);
     this.hero.setTalking?.(true);
@@ -531,6 +560,21 @@ export class Level9Flare extends PartBase {
   }
 
   /** Tom, wherever he is: huddled in the boat, up on his feet for the crewman, on his shoulders, in the cabin. */
+  /** The survivors in the boat: in her frame, shivering, faces turned to whatever is happening. */
+  _placeCrowd(dt) {
+    const look = this.phase === 'flare' ? this.set.flare.pos : this.phase === 'seen' || this.phase === 'tom' || this.phase === 'move' ? this.set.heli.group.position : this.hero.getBonePosition('head', _d);
+    for (const c of this.crowd) {
+      _v.set(c.x, this.set.floor, c.z);
+      this.set.boatPoint(_v, c.h.group.position);
+      c.h.group.rotation.set(0, this.set.boatHeading(c.yaw), 0);
+      c.h.setAct?.(c.act);
+      c.h.setShiver?.(0.45);
+      c.h.setExpression?.(this.phase === 'flare' || this.phase === 'seen' ? 'fear' : 'strain', 0.45);
+      c.h.setLookTarget?.(look);
+      if (dt > 0) c.h.update(dt);
+    }
+  }
+
   _placeTom(dt) {
     const tom = this.tom;
     const g = tom.group;
@@ -599,8 +643,11 @@ export class Level9Flare extends PartBase {
       this._face('fear', 0.8);
     }
     if (crossed(prev, t, 12.4)) this._tomSay(LINES9.tomHit, 2.4);
-    if (crossed(prev, t, 15.0)) this._wardSay(LINES9.locker, 2.4);
-    if (t >= 16.8) {
+    if (crossed(prev, t, 15.0)) this._crowdSay(0, LINES9.manGone, 2.6);
+    if (crossed(prev, t, 17.8)) this._crowdSay(1, LINES9.womanWhat, 2.4);
+    if (crossed(prev, t, 20.4)) this._crowdSay(2, LINES9.manNobody, 2.6);
+    if (crossed(prev, t, 23.2)) this._tomSay(LINES9.locker, 2.8);
+    if (t >= 26.0) {
       this.hero.setLookTarget?.(null);
       this._lockerStart();
     }
@@ -837,7 +884,8 @@ export class Level9Flare extends PartBase {
       if (L.shut >= 1 && this.pistol.open <= 0) {
         audio.play('impact', { intensity: 0.25, volume: 0.6 });
         this._forget();
-        this._aimStart(this.beat === 'load1' ? 'fire1' : 'fire2');
+        if (this.beat === 'load1') this._stepStart();
+        else this._aimStart('fire2');
       }
     }
   }
@@ -930,10 +978,10 @@ export class Level9Flare extends PartBase {
     const A = this._aim;
     const ptr = input.pointer;
     A.yaw += ptr.dx * AIM9.perPx;
-    A.pitch = clamp(A.pitch - ptr.dy * AIM9.perPx, AIM9.lowerMax, 80);
+    A.pitch = clamp(A.pitch - ptr.dy * AIM9.perPx, AIM9.lowerMax, 89);
     if (input.isDown('left')) A.yaw -= 40 * dt;
     if (input.isDown('right')) A.yaw += 40 * dt;
-    if (input.isDown('forward')) A.pitch = Math.min(80, A.pitch + 30 * dt);
+    if (input.isDown("forward")) A.pitch = Math.min(89, A.pitch + 30 * dt);
     if (input.isDown('back')) A.pitch = Math.max(AIM9.lowerMax, A.pitch - 30 * dt);
     A.kick = Math.max(0, A.kick - dt * 4);
     const sh = this._aimShown();
@@ -956,9 +1004,9 @@ export class Level9Flare extends PartBase {
     this.pistol.muzzle.getWorldPosition(_c);
     const far = _c.addScaledVector(dir, 80);
     const scr = this._project(far.x, far.y, far.z, { x: 0, y: 0, onScreen: false });
-    const ok = this.phase === 'aim' ? sh.pitch >= AIM9.minPitch : sh.pitch >= AIM9.pitchMin;
+    const ok = sh.pitch >= AIM9.minPitch; // straight up, both flares
     ui.setCursor(scr.onScreen ? scr : null, { state: ok ? 'on' : 'open' });
-    this._strip(this.phase === 'aim' ? 'Aim high' : 'The engines', ok ? 1 : clamp(sh.pitch / AIM9.minPitch, 0, 1), [{ key: 'Mouse', state: 'next' }, { key: 'Shift', state: input.isDown('brace') ? 'hold' : 'idle' }], this.phase === 'aim' ? HINTS9.aim : HINTS9.track);
+    this._strip(this.phase === 'aim' ? 'Straight up' : 'Face the engines', ok ? 1 : clamp(sh.pitch / AIM9.minPitch, 0, 1), [{ key: 'Mouse', state: 'next' }, { key: 'Shift', state: input.isDown('brace') ? 'hold' : 'idle' }], this.phase === 'aim' ? HINTS9.aim : HINTS9.track);
     if (this.phase === 'track') this._trackSound();
     if (ptr.pressed || input.wasPressed('interact')) {
       if (!ok) {
@@ -981,9 +1029,10 @@ export class Level9Flare extends PartBase {
 
   _fire(sh) {
     const { audio, ui } = this.game;
-    const dir = this._dir(sh.yaw, sh.pitch, new THREE.Vector3());
+    // fired straight up: it climbs high, hangs under its canopy and comes down slowly
+    const dir = this._dir(sh.yaw, Math.max(sh.pitch, 86), new THREE.Vector3());
     this.pistol.muzzle.getWorldPosition(_v);
-    this.set.flare.fire(_v, dir, 44);
+    this.set.flare.fire(_v, dir, 48);
     this.pistol.setLoaded(false);
     audio.play('rocket', { intensity: 0.8 });
     this._aim.kick = 1;
@@ -993,7 +1042,8 @@ export class Level9Flare extends PartBase {
     if (this.phase === 'track') {
       let d = sh.yaw - this._search.bearing;
       d = ((d + 540) % 360) - 180;
-      this._search.hit = Math.abs(d) <= AIM9.yawTol && sh.pitch >= AIM9.pitchMin && sh.pitch <= AIM9.pitchMax;
+      // seen only while Ward faces it (found by its sound and its light) and the flare goes straight up
+      this._search.hit = Math.abs(d) <= AIM9.yawTol && sh.pitch >= AIM9.minPitch;
     }
     this._phase('flare');
     this._cinema(true);
@@ -1019,7 +1069,7 @@ export class Level9Flare extends PartBase {
       if (t >= 12.2) {
         this.hero.setLookTarget?.(null);
         this._setBeat('thud');
-        saveCheckpoint('climb', this.health.value);
+        saveCheckpoint('shelf', this.health.value);
         setFlag('cold9', this.cold);
         this._thudStart();
       }
@@ -1056,10 +1106,11 @@ export class Level9Flare extends PartBase {
       this._face('fear', 0.5);
     }
     if (crossed(prev, t, 3.0)) this._tomSay(LINES9.tomWhere, 1.6);
-    if (crossed(prev, t, 4.8)) this._wardSay(LINES9.behind, 3.0);
-    if (crossed(prev, t, 8.2)) this._wardSay(LINES9.oneLeft, 3.2);
-    if (crossed(prev, t, 11.6)) this._tomSay(LINES9.tomGo, 2.0);
-    if (t >= 13.6) this._stepStart();
+    if (crossed(prev, t, 4.8)) this._wardSay(LINES9.oneLeft, 2.0);
+    if (t >= 7.0) {
+      this._startSearch();
+      this._loadStart('load2');
+    }
   }
 
   /** The holds of the wall: hands at x = wall - 0.035, feet (ankles) at wall - 0.14, a hand's breadth either side. */
@@ -1072,6 +1123,10 @@ export class Level9Flare extends PartBase {
 
   _stepStart() {
     this._setBeat('climb');
+    saveCheckpoint('climb', this.health.value);
+    setFlag('cold9', this.cold);
+    this._wardSay(LINES9.stay, 3.0, true);
+    this._after(3.2, () => this._tomSay(LINES9.tomGo, 2.0));
     this._phase('step');
     this._cinema(true);
     this._held = false; // the pistol into the belt
@@ -1280,11 +1335,8 @@ export class Level9Flare extends PartBase {
       this.pos.y = S.top;
       this.pistol.group.visible = true;
       this._held = true;
-      this._setBeat('load2');
-      saveCheckpoint('shelf', this.health.value);
-      setFlag('cold9', this.cold);
-      this._startSearch();
-      this._loadStart('load2');
+      // on the top: the pistol (loaded in the boat) from the belt, and up with it
+      this._aimStart('fire1');
     }
   }
 
@@ -1423,7 +1475,7 @@ export class Level9Flare extends PartBase {
   _winch(out = new THREE.Vector3()) {
     this.set.heli.door.getWorldPosition(out);
     out.addScaledVector(this._hoverT.outDir, 0.35);
-    out.y += 0.6;
+    out.y += 1.95; // the winch on its arm over the door: at the top of the wire his feet come level with the sill
     return out;
   }
 
@@ -1465,7 +1517,7 @@ export class Level9Flare extends PartBase {
     else if (t < T_UP) feetY = floorY;
     else feetY = lerp(floorY, top, ease(clamp((t - T_UP) / TOM9.up, 0, 1)));
     crew.group.position.set(land.x, feetY, land.z);
-    if (t >= T_IN) crew.group.position.addScaledVector(V.outDir, -1.0 * ease(clamp((t - T_IN) / 1.0, 0, 1)));
+    if (t >= T_IN) crew.group.position.addScaledVector(V.outDir, -0.35 * ease(clamp((t - T_IN) / 1.0, 0, 1)));
     crew.group.rotation.set(0, this.set.boatHeading(Math.PI), 0); // facing aft, to Tom
     // the wire to the ring at his chest; his left hand on it over the ring
     const ring = _d.set(crew.group.position.x, crew.group.position.y + CHEST, crew.group.position.z);
@@ -1513,10 +1565,15 @@ export class Level9Flare extends PartBase {
     }
     if (crossed(prev, t, T_LIFT - 0.2)) this._wardSay(LINES9.goOn, 2.4);
     this.hero.setLookTarget?.(crew.group.position);
-    if (t >= T_IN + 1.0) {
+    if (crossed(prev, t, T_IN)) {
+      // at the sill: the boy is handed in off his shoulders, and he steps in after him
       this._tomIn = 'cabin';
-      crew.group.visible = false;
-      crew.setArmPose?.(null, { blend: 0 });
+      crew.setArmPose?.(null, { blend: 0.3 });
+    }
+    if (t >= T_IN + 1.0) {
+      // he stays at the door, kneeling, for Ward: seen there through the ladder climb
+      crew.play('kneelReach', { fade: 0.4 });
+      this._crewAtDoor = true;
       crew.setHandTarget?.('L', null, { blend: 0 });
       crew.setLookTarget?.(null);
       this.wire.visible = false;
@@ -1866,6 +1923,7 @@ export class Level9Flare extends PartBase {
   }
 
   _liftedStart() {
+    this._crewAtDoor = false;
     this._phase('lifted');
     this.hero.play('duckBoat', { fade: 0.9 });
     this.hero.setAct?.(0);
@@ -2066,11 +2124,10 @@ export class Level9Flare extends PartBase {
         return true;
       }
       if (!V.c2) V.fresh = V.c2 = true;
-      // the two of them in the boat, from the bow
-      this.tom.getBonePosition('head', _b);
-      pos.copy(this.set.boatPoint(_c.set(0.55, 1.05, -0.62), pos));
-      look.lerpVectors(_a, _b, 0.5);
-      V.fov = 48;
+      // everyone in the boat, from just off her port side: Ward and Tom aft, the others huddled forward
+      pos.copy(this.set.boatPoint(_c.set(-0.4, 1.7, -2.3), pos));
+      look.copy(this.set.boatPoint(_c.set(0.1, 0.55, 0), look));
+      V.fov = 56;
       return true;
     }
     if (p === 'rise' || p === 'locker' || p === 'take' || p === 'load' || p === 'drop' || p === 'thud' || (p === 'aim' && this._boat)) {
@@ -2201,11 +2258,10 @@ export class Level9Flare extends PartBase {
 
   _aimShot(pos, look) {
     const A = this._aim;
-    // behind and to the right of the head: the arm and the pistol in the lower frame, the sky it points at above
-    const dir = this._dir(A.yaw, Math.max(A.pitch * 0.6, -5), _b);
-    pos.copy(this._local(-0.55, 1.8, -1.7, pos));
-    look.copy(_a).addScaledVector(dir, 5);
-    this._view.fov = 60;
+    // low, in front and to one side, looking up at him: the arm rising until it points straight up into the sky
+    pos.copy(this._local(1.5, 1.0, 3.2, pos));
+    look.copy(_a).add(_b.set(0, 0.1 + 0.55 * clamp(A.pitch / 90, 0, 1), 0));
+    this._view.fov = 62;
     this._view.lambda = 7;
     return true;
   }
@@ -2279,9 +2335,9 @@ export class Level9Flare extends PartBase {
     }
     if (p === 'aim' || p === 'track') {
       if (p === 'track') this._aim.yaw = this._search.bearing;
-      this._aim.pitch = 40;
+      this._aim.pitch = 86;
       this._aim.shown.yaw = this._aim.yaw;
-      this._aim.shown.pitch = 40;
+      this._aim.shown.pitch = 86;
       this._fire(this._aim.shown);
       return true;
     }
@@ -2324,18 +2380,23 @@ export class Level9Flare extends PartBase {
     else if (beat === 'locker') {
       this._world('dawn');
       this._lockerStart();
-    } else if (beat === 'load1' || beat === 'fire1') {
+    } else if (beat === 'load1') {
       this._world('dawn');
       this._lockerStart();
       this.set.boat.locker.setOpen(1);
       this._takePistol();
       this.cart2.group.visible = false;
       this._loadStart('load1');
-      if (beat === 'fire1') this._win();
-    } else if (beat === 'thud') this._world('thud');
-    else if (beat === 'climb') {
+    } else if (beat === 'climb') this._world('thud');
+    else if (beat === 'fire1' || beat === 'thud') {
       this._world('thud');
-      this._stepStart();
+      fast('step');
+      this._win();
+      fast('over');
+      if (beat === 'thud') {
+        this._win();
+        fast('flare');
+      }
     } else if (beat === 'load2' || beat === 'fire2') {
       this._world('load2');
       if (beat === 'fire2') this._win();
@@ -2380,7 +2441,7 @@ export class Level9Flare extends PartBase {
     this.wire.geometry.dispose();
     this.wire.material.dispose();
     this.wire.removeFromParent();
-    for (const h of [this.hero, this.tom, this.crew]) {
+    for (const h of [this.hero, this.tom, this.crew, ...this.crowd.map((c) => c.h)]) {
       h.group.removeFromParent();
       h.dispose();
     }

@@ -113,9 +113,9 @@ export default async function (t) {
   t.ok(boat.containsPoint(v), 'Ward is in the boat');
   level.tom.getBonePosition('head', w);
   t.ok(boat.containsPoint(new THREE.Vector3(w.x, boat.min.y + 0.1, w.z)) && v.distanceTo(w) < 2.5, 'Tom close by him in the boat');
-  t.ok(await until(() => level.phase === 'locker', 45), 'the opening cards, the scene, then the locker');
+  t.ok(await until(() => level.phase === 'locker', 60), 'the opening cards, the scene, then the locker');
   t.ok(cards.some((o) => o.title === LINES9.firstLight), 'a card: First light.');
-  for (const id of ['paint', 'ice', 'tomHit', 'locker']) t.ok(said.includes(LINES9[id]), `said: "${LINES9[id]}"`);
+  for (const id of ['paint', 'ice', 'tomHit', 'manGone', 'womanWhat', 'manNobody', 'locker']) t.ok(said.includes(LINES9[id]), `said: "${LINES9[id]}"`);
   await run(0.8);
   t.ok(hero.handError('L') < 0.1 && hero.handError('R') < 0.1, `both hands under the lid's edge (${hero.handError('L').toFixed(2)} / ${hero.handError('R').toFixed(2)})`);
   center();
@@ -157,33 +157,10 @@ export default async function (t) {
   center();
   await stroke(-1, 140);
   await run(0.3);
-  t.ok(info().open === 0 && level.phase === 'aim', 'flicked up: snapped shut; aiming');
-
-  // ---- the first flare
-  center();
-  await run(0.2);
-  mouse(true);
-  await run(1 / 60);
-  mouse(false);
-  await run(0.1);
-  t.eq(level.phase, 'aim', 'a shot at the horizon is not taken');
-  for (let f = 0; f < 30; f++) {
-    input.simulatePointer(640, input.pointer.y - 12);
-    await run(1 / 60);
-  }
-  t.ok(info().aim.pitch >= AIM9.minPitch && info().inBoat, `the mouse raises the arm (${info().aim.pitch.toFixed(0)} degrees), standing in the boat`);
-  mouse(true);
-  await run(1 / 60);
-  mouse(false);
-  await run(0.1);
-  t.ok(level.phase === 'flare' && info().flares === 1, 'a click: the first flare');
-  await run(4);
-  t.ok(level.set.red > 0.3 && level.set.flare.light.intensity > 100, `the sky goes red (${level.set.red.toFixed(2)})`);
-  t.ok(await until(() => level.phase === 'thud', 14), 'nothing answers');
-  t.ok(said.includes(LINES9.somebody) && said.includes(LINES9.tomNobody) && getProgress().checkpoint === 'climb', '"Come on. Somebody." Tom: "Nobody\'s coming." The checkpoint');
-  t.ok(await until(() => level.phase === 'step', 16), 'the engines, beyond the ice; up on to the gunwale');
-  t.ok(said.includes(LINES9.engines) && said.includes(LINES9.oneLeft) && said.includes(LINES9.tomGo), '"Engines..." "One left. Stay in the boat, Tom." "Don\'t be long."');
-  t.ok(await until(() => level.phase === 'climb', 4), 'the climb is the player\'s');
+  t.ok(info().open === 0 && info().loaded && (level.phase === 'step' || level.phase === 'climb'), 'flicked up: snapped shut, loaded; nothing fired from the boat: up the ice');
+  t.ok(info().flares === 0 && getProgress().checkpoint === 'climb', 'the checkpoint before the climb');
+  t.ok(await until(() => level.phase === 'climb', 6), 'the climb is the player\'s');
+  t.ok(said.includes(LINES9.stay) && said.includes(LINES9.tomGo), '"Stay in the boat, Tom." "Don\'t be long."');
   await run(0.4);
   const limbs = () => Math.max(hero.handError('L'), hero.handError('R'));
   t.ok(limbs() < 0.07, `both hands on holds of the ice (${limbs().toFixed(3)} m)`);
@@ -195,10 +172,10 @@ export default async function (t) {
     return [v.y, w.y];
   };
   center();
+  await run(0.6); // (the step up on to the gunwale settles)
   const y0 = info().y;
   const f0 = feet();
   let maxStep = 0;
-  // one pull, watched frame by frame: the hand goes first, the foot after, the body never jumps
   mouse(true);
   await run(1 / 60);
   let prevP = hero.group.position.clone();
@@ -219,9 +196,10 @@ export default async function (t) {
   const f1 = feet();
   t.ok(info().climb.n === 1 && info().y > y0 + 0.2, `a pull down: up a step (${(info().y - y0).toFixed(2)} m)`);
   t.ok(handFirst === true && footAfter && Math.max(Math.abs(f1[0] - f0[0]), Math.abs(f1[1] - f0[1])) > 0.3, `the hand goes up first, the feet stay planted, then one foot steps up (feet first ${handFirst}, then by ${(f1[0] - f0[0]).toFixed(2)} / ${(f1[1] - f0[1]).toFixed(2)} m)`);
-  t.ok(maxStep < 0.08, `no jump in the body (a fast stroke of the mouse) (largest step ${maxStep.toFixed(3)} m a frame)`);
+  t.ok(maxStep < 0.08, `no jump in the body (largest step ${maxStep.toFixed(3)} m a frame)`);
   const hp = level.health.value;
   input.simulatePointer(640, 320);
+  await run(0.05);
   mouse(true);
   await run(1 / 60);
   for (let f = 0; f < 6; f++) {
@@ -249,7 +227,38 @@ export default async function (t) {
     prev = hero.group.position.clone();
   }
   t.ok(maxStep < 0.12, `one continuous movement over the lip (largest step ${maxStep.toFixed(3)} m a frame)`);
-  t.ok(level.phase === 'load' && level.beat === 'load2' && getProgress().checkpoint === 'shelf' && Math.abs(info().y - 3.4) < 0.25, 'on the top; the checkpoint; the last cartridge');
+  t.ok(level.phase === 'aim' && level.beat === 'fire1' && Math.abs(info().y - 3.4) < 0.25 && !info().inBoat, 'on the top of the ice: the first flare');
+
+  // ---- the first flare: straight up
+  center();
+  await run(0.2);
+  mouse(true);
+  await run(1 / 60);
+  mouse(false);
+  await run(0.1);
+  t.eq(level.phase, 'aim', 'not fired until the arm is straight up');
+  for (let f = 0; f < 40 && info().aim.pitch < 86; f++) {
+    input.simulatePointer(640, input.pointer.y - 12);
+    await run(1 / 60);
+  }
+  t.ok(info().aim.pitch >= AIM9.minPitch, `the mouse raises the arm straight overhead (${info().aim.pitch.toFixed(0)} degrees)`);
+  input.simulate('ShiftLeft', true);
+  await run(0.1);
+  mouse(true);
+  await run(1 / 60);
+  mouse(false);
+  input.simulate('ShiftLeft', false);
+  await run(0.1);
+  t.ok(level.phase === 'flare' && info().flares === 1, 'a click: the first flare');
+  const fx0 = level.set.flare.pos.clone();
+  await run(4);
+  const fx1 = level.set.flare.pos.clone();
+  t.ok(fx1.y - fx0.y > 40 && Math.hypot(fx1.x - fx0.x, fx1.z - fx0.z) < 0.3 * (fx1.y - fx0.y), `it goes straight up (${(fx1.y - fx0.y).toFixed(0)} m up, ${Math.hypot(fx1.x - fx0.x, fx1.z - fx0.z).toFixed(0)} m across)`);
+  t.ok(level.set.red > 0.3 && level.set.flare.light.intensity > 100, `the sky goes red (${level.set.red.toFixed(2)})`);
+  t.ok(await until(() => level.phase === 'thud', 14), 'nothing answers');
+  t.ok(said.includes(LINES9.somebody) && said.includes(LINES9.tomNobody) && getProgress().checkpoint === 'shelf', '"Come on. Somebody." Tom: "Nobody\'s coming." The checkpoint');
+  t.ok(await until(() => level.phase === 'load', 12), 'the engines; the last cartridge');
+  t.ok(said.includes(LINES9.engines) && said.includes(LINES9.oneLeft), '"Engines..." "One left."');
 
   // ---- the second flare
   level.debug.win();
@@ -257,7 +266,7 @@ export default async function (t) {
   for (let k = 0; k < 400; k++) {
     let d = level.debug.heliBearing() - info().aim.yaw;
     d = ((d + 540) % 360) - 180;
-    const up = 30 - info().aim.pitch;
+    const up = 86 - info().aim.pitch;
     if (Math.abs(d) < 3 && Math.abs(up) < 3) break;
     input.simulatePointer(input.pointer.x + Math.max(-15, Math.min(15, d / AIM9.perPx)), input.pointer.y - Math.max(-15, Math.min(15, up / AIM9.perPx)));
     await run(1 / 60);
@@ -351,7 +360,7 @@ export default async function (t) {
   t.ok(level.beat === 'load2' && level.phase === 'load', 'a retry at \'shelf\' begins on the top with the last cartridge');
   level.debug.win();
   level._aim.yaw = level.debug.heliBearing() + 90;
-  level._aim.pitch = 40;
+  level._aim.pitch = 86;
   await run(0.1);
   mouse(true);
   await run(1 / 60);
@@ -362,7 +371,7 @@ export default async function (t) {
   ui.hideGameOver();
 
   await fresh({ checkpoint: 'climb' });
-  t.ok(level.phase === 'thud' && info().inBoat, 'a retry at \'climb\' begins in the boat after the first flare');
+  t.ok(level.phase === 'step' && info().inBoat && info().loaded, 'a retry at the climb begins in the boat, loaded, stepping up to the ice');
   await until(() => level.phase === 'climb', 20);
   level.debug.setCold(0.002);
   level.debug.setCold(null);

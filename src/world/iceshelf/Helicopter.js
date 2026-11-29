@@ -89,6 +89,24 @@ export class Helicopter {
     }
     const fuse = new THREE.LatheGeometry(prof, 24);
     fuse.rotateZ(-Math.PI / 2); // the lathe's axis (Y) along +X
+    {
+      // the door is a real opening: the skin's faces over it are cut away (tested in the group's frame, as placed below)
+      const P = fuse.attributes.position;
+      const I = fuse.index.array;
+      const keep = [];
+      const at = (k) => [P.getX(k) + 0.2, P.getY(k) * 1.15 + 0.95, P.getZ(k) * 0.9];
+      for (let t = 0; t < I.length; t += 3) {
+        const p0 = at(I[t]);
+        const p1 = at(I[t + 1]);
+        const p2 = at(I[t + 2]);
+        const cx = (p0[0] + p1[0] + p2[0]) / 3;
+        const cy = (p0[1] + p1[1] + p2[1]) / 3;
+        const cz = (p0[2] + p1[2] + p2[2]) / 3;
+        if (cz > 0.3 && cx > -0.72 && cx < 0.72 && cy > -0.05 && cy < 1.62) continue;
+        keep.push(I[t], I[t + 1], I[t + 2]);
+      }
+      fuse.setIndex(keep);
+    }
     const hull = mesh(fuse, body, 0.2, 0.95, 0);
     hull.scale.set(1, 1.15, 0.9);
     hull.name = 'heli:fuselage';
@@ -102,7 +120,42 @@ export class Helicopter {
     // the cockpit up over the nose: its glazing
     const canopy = mesh(new THREE.SphereGeometry(1.05, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2.2), glass, 2.35, 1.85, 0);
     canopy.scale.set(1.15, 0.7, 0.95);
-    // the tail boom, the fin, the stabiliser, the tail rotor
+    // the door's frame round the opening (a dark rubbered edge), its runner rail over it
+    mesh(new THREE.BoxGeometry(0.06, 1.66, 0.08), dark, -0.74, 0.8, 1.04);
+    mesh(new THREE.BoxGeometry(0.06, 1.66, 0.08), dark, 0.74, 0.8, 1.04);
+    mesh(new THREE.BoxGeometry(1.54, 0.06, 0.08), dark, 0, 1.63, 1.03);
+    mesh(new THREE.BoxGeometry(3.0, 0.04, 0.05), dark, -0.9, 1.72, 1.06);
+    // the canopy's frame: bars over the glazing
+    for (const z of [-0.45, 0, 0.45]) mesh(new THREE.BoxGeometry(2.0, 0.04, 0.04), dark, 2.4, 2.3 - Math.abs(z) * 0.3, z, 0, 0, -0.35 + Math.abs(z) * 0.2);
+    // the pilot, up in the cockpit: flight suit, white helmet, the cyclic in his hand
+    {
+      const suit = new THREE.MeshStandardMaterial({ name: 'Heli:pilot', color: 0x4a5236, roughness: 0.85 });
+      const helmet = new THREE.MeshStandardMaterial({ name: 'Heli:helmet', color: 0xe8e4da, roughness: 0.4 });
+      const skin = new THREE.MeshStandardMaterial({ name: 'Heli:skin', color: 0xc89a7a, roughness: 0.7 });
+      this._mats.push(suit, helmet, skin);
+      mesh(new THREE.CapsuleGeometry(0.2, 0.42, 4, 10), suit, 2.3, 1.62, 0.38, 0, 0, -0.15);
+      mesh(new THREE.SphereGeometry(0.12, 12, 10), skin, 2.36, 2.08, 0.38);
+      const hm = mesh(new THREE.SphereGeometry(0.135, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), helmet, 2.34, 2.1, 0.38);
+      hm.scale.set(1.05, 1, 1);
+      mesh(new THREE.CapsuleGeometry(0.06, 0.32, 3, 6), suit, 2.55, 1.6, 0.52, 0, 0, -1.2);
+      mesh(new THREE.BoxGeometry(0.5, 0.06, 0.5), dark, 2.25, 1.32, 0.38); // his seat pan
+      mesh(new THREE.BoxGeometry(0.06, 0.6, 0.5), dark, 2.0, 1.6, 0.38); // its back
+    }
+    // the rescue hoist over the door: an arm out from the cabin roof, the winch drum, the cable and its hook
+    mesh(new THREE.BoxGeometry(0.12, 0.12, 0.85), grey, 0.35, 1.95, 1.25);
+    mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.22, 12), dark, 0.35, 1.95, 1.62, Math.PI / 2, 0, 0);
+    mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 4), dark, 0.35, 1.62, 1.68);
+    mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 10, Math.PI * 1.5), dark, 0.35, 1.34, 1.68);
+    // navigation lights: red to port, green to starboard, white aft; a red beacon on the pylon (it winks)
+    const lamp = (color, x, y, z) => {
+      const m = new THREE.MeshBasicMaterial({ color, toneMapped: false });
+      this._mats.push(m);
+      return mesh(new THREE.SphereGeometry(0.06, 8, 6), m, x, y, z);
+    };
+    lamp(0xff2a20, 1.2, 1.1, -1.18);
+    lamp(0x30ff60, 1.2, 1.1, 1.18);
+    lamp(0xfff4e0, -9.9, 2.0, 0);
+    this._beacon = lamp(0xff3020, 0.3, 2.05, 0);
     const boom = mesh(new THREE.CylinderGeometry(0.28, 0.6, 6.6, 12), body, -6.1, 1.35, 0, 0, 0, Math.PI / 2 + 0.06);
     boom.name = 'heli:boom';
     mesh(new THREE.BoxGeometry(1.2, 1.9, 0.12), body, -9.4, 2.3, 0, 0, 0, -0.45);
@@ -213,7 +266,9 @@ export class Helicopter {
     this._spin += dt * this.rotorK * 7.3;
     this.rotor.rotation.y = this._spin;
     this.tail.rotation.z = this._spin * 4.1;
-    this._disc.material.opacity = 0.16 * this.rotorK;
+    this._disc.material.opacity = 0.2 * this.rotorK;
+    this._t = (this._t || 0) + dt;
+    this._beacon.material.color.setRGB(Math.sin(this._t * 6) > 0.6 ? 2.4 : 0.15, 0.04, 0.02);
     this.group.updateMatrixWorld();
     this.ladder.update(this);
   }
