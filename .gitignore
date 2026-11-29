@@ -1,0 +1,8 @@
+node_modules/
+dist/
+play/
+.claude/
+pitch/
+.shots/
+*.log
+*.zip

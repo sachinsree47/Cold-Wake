@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cold Wake - sandbox</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/ui/ui.css" />
+  </head>
+  <body>
+    <!-- Development-only module viewer. Usage: /sandbox.html?scene=<name>&cam=x,y,z&look=x,y,z&t=<sec>&freeze=1
+         Scenes live in src/sandbox/scenes/<name>.js. Not part of the production build. -->
+    <div id="app">
+      <canvas id="game-canvas" tabindex="0"></canvas>
+      <div id="ui-root"></div>
+    </div>
+    <script type="module" src="/src/sandbox/main.js"></script>
+  </body>
+</html>
