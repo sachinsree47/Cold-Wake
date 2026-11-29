@@ -8,8 +8,48 @@ This version (0.3, in progress) contains the title screen, the character and nam
 the first three of five chapters: **Chapter 1, The Cabin** (the cabin, then the flooded corridor),
 **Chapter 2, Someone Inside** (the lift shaft, then the grand staircase) and **Chapter 3, The Message** (the
 drowned deck, then the wireless room and its roof). Inside a chapter one part runs straight into
-the next; the results screen comes at the end of the chapter. Chapters four and five are still to come. The
-whole story, and what you do in every part, is in [docs/story.md](docs/story.md).
+the next; the results screen comes at the end of the chapter. **Chapter 4, The Last Boat** is in the game and
+being reworked; **Chapter 5, The Flare** is being built. The whole story, and what you do in every part, is in
+[docs/story.md](docs/story.md) (the last two chapters are changing today and that document lags behind them).
+
+## Game jam submission: Code Variant, 29 November 2026 (team Brainy Fools)
+
+### What was built when (disclosure)
+
+- **Before the build period.** This game was started before the jam. The engine, the title and character
+  screens, the opening film and Chapters 1 to 3 existed, in earlier form, before 9 AM IST on 29 November 2026. A
+  first, unplayed version of Chapter 4 also existed.
+- **During the build period (29 November, 9 AM onward).** Play-testing and a long list of fixes to the film
+  and to Chapters 1 to 3 (the iceberg's contact with the hull, realistic water at the doors and on the stairs,
+  the flooded hand-over between parts, film-style action scenes when a task is completed, faces that show pain
+  and fear, a score that follows the scene); Part 5's swim replaced by the wardrobe boat; Chapter 4 rebuilt;
+  Chapter 5 built; and the special mechanism below, begun after the 3 PM reveal.
+- **AI assistance.** The code, and through it every model, texture, animation and sound, was written with an AI
+  coding assistant (Claude Code) directed by the team. The design, the play-testing and every decision about what
+  stays in the game are the team's.
+- **Third-party material.** None beyond the libraries: three.js and Vite. There are no image, model or audio files.
+
+### Special mechanism: Path A, the Domino Protocol
+
+*Being built now (after the 3 PM reveal); this section will be completed with the final implementation.*
+
+**Where:** Part 5, The Drowned Deck. **In one line:** the fuse board decides the passage.
+
+To make the flooded passage safe the player must kill a live cable at the fuse board by cutting three circuits.
+Each circuit also runs something the player needs, so every breaker thrown starts a chain through three linked
+systems: **power** (the board), **water** (the bilge pump, the rising sea, a watertight door) and **the boat ride**
+that follows (light, the door in the way, water shipped into the boat).
+
+- Cut the **bilge pump**: the pump stops, so the sea rises faster, so a junction box goes under sooner, so the
+  emergency lamps short out, so the ride is made in the dark.
+- Cut the **watertight door's magnet**: the door swings shut, so water backs up behind it, so it has to be forced
+  from the boat, so the surge slops water into the boat, so the player has to bail.
+- Cut the **passage lamps**: the rest of the board is worked blind, the boy is frightened and his torch wavers,
+  and his warnings come late.
+
+The same breaker does different things depending on the state of the ship when it is thrown (the door magnet cut
+while the pump still runs gives a small surge; cut with the pump already off, a large one), and only one of the
+three can be cut last, so the player has to decide which trouble to carry into the ride.
 
 The middle of the game was rewritten on 28 November 2026: Chapters 2 and 3 are the new ones. In them the mouse
 is a hand as well as a way of looking round.

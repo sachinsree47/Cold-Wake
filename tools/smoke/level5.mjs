@@ -9,7 +9,7 @@ import { DROWNED, PARTS } from '../../src/config.js';
 import { setProfile } from '../../src/core/profile.js';
 import { getProgress, resetProgress, beginPart, getFlag } from '../../src/core/progress.js';
 import { Level5Boat } from '../../src/level/Level5Boat.js';
-import { BEATS5, BOAT, CABLE, CHECKPOINTS5, FUSES, GAME_OVER5, GLASS, HEAVE, LEAK, LINES5, SEA, SHUT } from '../../src/level/script5.js';
+import { BEATS5, BOAT, CABLE, CHECKPOINTS5, DOMINO, FUSES, GAME_OVER5, GLASS, HEAVE, LEAK, LINES5, SEA, SHUT } from '../../src/level/script5.js';
 import { simulate } from './_util.mjs';
 
 const D = DROWNED;
@@ -223,6 +223,9 @@ export default async function (t) {
   t.ok(await until(() => level.phase === 'ride', 8), 'aboard: the paddle');
   t.ok(info().boat.aboard && level.hero.group.parent !== level.room && said.includes(LINES5.tip), 'Ward rides the boat too: "Don\'t tip it!"');
   t.eq(getProgress().checkpoint, 'ride', 'checkpoint: aboard');
+  // (the watertight door of the domino has its own tests below: here it is held open so the ride's own rules are tested)
+  level.debug.door(0);
+  level._dom.forced = true;
   t.ok(input.pointerMode === 'aim', 'the mouse is the paddle and the tiller');
 
   // ---- the paddle
@@ -442,6 +445,120 @@ export default async function (t) {
   t.eq(next, 1, 'the chapter runs straight on into the wireless room');
   level.dispose();
   t.ok(input.pointerMode === 'look', 'dispose gives the mouse back');
+
+  // ======================================================================= THE DOMINO PROTOCOL: the board decides
+  {
+    resetProgress();
+    beginPart(3, true);
+    level = new Level5Boat(g);
+    await level.build();
+    level.start({ checkpoint: null });
+    await run(0.2);
+    level.debug.skipTo('fuses');
+    t.ok(await until(() => level.phase === 'fuses' && level.task === level.fuseTask, 10), 'domino: at the board');
+    await run(0.3);
+    const dom = () => level.debug.info().domino;
+    // LAMPS first: dark, and the board is read only in the torch
+    await click('fuse:3');
+    t.ok(!dom().lamps && level.set.lamps.main === 0 && /torch/i.test(dom().chain.lamps), `3 LIGHTING MAIN off: dark; the strip says "${dom().chain.lamps}"`);
+    t.ok(ui.state.chain && ui.state.chain.length >= 1, 'the chain strip is on screen');
+    pointAt('fuse:12');
+    await run(0.05);
+    t.ok(/dark/i.test(level._cursorLabel), `in the dark a switch the light has not found cannot be read ("${level._cursorLabel}")`);
+    await run(2.5);
+    t.ok(!/dark/i.test(level._cursorLabel) && /12/.test(level._cursorLabel), 'held still, the torch finds it and it can be read');
+    // put it back, and off again
+    await click('fuse:3');
+    t.ok(dom().lamps && level.set.lamps.main === 1 && level.fuseTask.done === 0 && level.set.cable.live === 1, 'a thrown circuit clicked again is put back: the lamps on, the cable live');
+    await click('fuse:3');
+    // PUMP: the sea faster, the junction box sooner; the outcome depends on where the water is
+    const l0 = info().line;
+    await click('fuse:7');
+    t.ok(!dom().pump && /faster/.test(dom().chain.pump) && /junction/i.test(dom().chain.pump), `7 BILGE PUMP off: "${dom().chain.pump}"`);
+    // MAGNET with the pump OFF: a big backup is coming
+    await click('fuse:11');
+    t.ok(!dom().magnet && /PUMP IS OFF/.test(dom().chain.magnet), `11 W.T. DOOR MAGNET off with the pump off: "${dom().chain.magnet}"`);
+    t.ok(level.fuseTask.complete && level.set.cable.live === 0, 'all three out: the cable is dead');
+    t.deepEq?.(dom().order, [3, 7, 11]);
+    t.ok(dom().order.join() === '3,7,11', `the order is kept (${dom().order.join(' ▸ ')})`);
+    await run(40);
+    t.ok(info().line < l0 - 0.15, `with the pump off the sea's edge creeps further and faster before the launch (${l0.toFixed(2)} -> ${info().line.toFixed(2)})`);
+    t.ok(dom().door > 0.4 && dom().door < 1, `the door is swinging shut (${dom().door.toFixed(2)})`);
+    await run(40);
+    t.ok(dom().door === 1 && /SHUT/.test(dom().chain.magnet), 'shut: it dams the passage');
+    await run(30);
+    t.ok(dom().backup > 0.4, `the pump off: the sea piles up behind it (backup ${dom().backup.toFixed(2)})`);
+    // the junction box: the sea reaches it, the green lamps go
+    level.debug.setLine(DOMINO.junctionX - 0.01);
+    await run(0.2);
+    level.debug.setLine(null);
+    t.ok(dom().junction && level.set.lamps.emergency === 0 && /GREEN LAMPS ARE OUT/.test(dom().chain.pump), 'the sea at the junction box: it shorts, the green lamps go out (pitch dark but for the torch)');
+    // the ride: the shut door stops the boat and must be forced; the surge ships water
+    level.debug.skipTo('ride');
+    await run(0.3);
+    level.debug.door(1, 60);
+    level._dom.forced = false;
+    level._dom.backup = 1;
+    level._dom.junction = false; // (the door test by itself)
+    level.debug.bilge(0.05, { lurch: false });
+    level.debug.boatTo(BH2 - 1.25, 0);
+    pointAt('lane:0');
+    mouse(true);
+    t.ok(await until(() => level.phase === 'force', 8), 'the shut watertight door stops the boat: force it');
+    const easy = level.forceTask.perPx;
+    await stroke(3, -1);
+    t.ok(level.forceTask.progress > 0 && level.forceTask.progress < 1, `real strokes of the mouse heave at it (${level.forceTask.progress.toFixed(2)})`);
+    const w0 = info().bilge;
+    t.ok(await (async () => { for (let k = 0; k < 60 && level.phase === 'force'; k++) await stroke(1, -1); return level.phase === 'ride'; })(), 'it gives');
+    t.ok(info().bilge > w0 + 0.3 && dom().forced && /surge/.test(dom().chain.ride), `the surge carries the boat through and ships water (${w0.toFixed(2)} -> ${info().bilge.toFixed(2)})`);
+    mouse(false);
+    level.dispose();
+    // the same click, another situation: the magnet cut with the pump still running is a small backup, a light door
+    resetProgress();
+    level = new Level5Boat(g);
+    await level.build();
+    level.start({ checkpoint: null });
+    await run(0.2);
+    level.debug.skipTo('fuses');
+    await until(() => level.phase === 'fuses' && level.task === level.fuseTask, 10);
+    await run(0.3);
+    await click('fuse:11');
+    t.ok(/pump still runs/.test(dom().chain.magnet), `11 off with the pump running: "${dom().chain.magnet}"`);
+    await click('fuse:7');
+    // the pump cut when the water is already at the junction box: it shorts at once
+    level.debug.setLine(DOMINO.junctionX - 0.02);
+    await run(0.1);
+    level.debug.setLine(null);
+    const jun = dom().junction;
+    t.ok(jun, 'the water at the box: the junction has gone');
+    await click('fuse:3');
+    t.ok(/already gone/.test(dom().chain.lamps), `the lamps cut after the junction has gone: no light at all ("${dom().chain.lamps}")`);
+    t.ok(dom().order.join() === '11,7,3', 'the order: door, pump, lamps');
+    level.dispose();
+    // the magnet cut LAST and quick with the wardrobe: the door is not yet shut, and they slip under it
+    resetProgress();
+    level = new Level5Boat(g);
+    await level.build();
+    level.start({ checkpoint: null });
+    await run(0.2);
+    level.debug.skipTo('ride');
+    await run(0.3);
+    level._dom.forced = false;
+    level.debug.door(0.5);
+    level.debug.bilge(0.05, { lurch: false });
+    level.debug.boatTo(BH2 - 1.25, 0);
+    pointAt('lane:0');
+    mouse(true);
+    input.simulate('ShiftLeft', true);
+    await until(() => info().boat.x > BH2 + 1.0 || level.phase === 'force', 12);
+    input.simulate('ShiftLeft', false);
+    mouse(false);
+    t.ok(level.phase !== 'force' && dom().slipped && info().boat.x > BH2, 'the door half shut: quick enough, they slip under it');
+    level.dispose();
+    // fairness: the worst order (the pump first: the sea at its furthest at the launch) still leaves the lay-light in reach
+    const worst = (SEA.start - DOMINO.leastOff - SEA.lurch - SHUT) / SEA.rate;
+    t.ok(worst > 100, `the worst order still leaves ${Math.round(worst)} s afloat to reach the lay-light (a first-timer needs about 90)`);
+  }
 
   // ================================================================================ the checkpoints, the losses
   level = new Level5Boat(g);

@@ -1935,7 +1935,7 @@ export class Level9Flare extends PartBase {
       if (t < 12) {
         if (!V.c1) V.fresh = V.c1 = true;
         // over the gunwale, close: the red smeared along the ice at the waterline; Ward's face turning to it
-        pos.set(boat.x - 0.7, boat.y + 1.4, this.set.paint.z + 2.8);
+        pos.set(boat.x - 2.9, 1.5, this.set.paint.z + 3.6);
         look.set(this.set.paint.x, this.set.paint.y - 0.2, this.set.paint.z);
         V.fov = 50;
         V.lambda = 1.5;
@@ -1958,9 +1958,9 @@ export class Level9Flare extends PartBase {
         return true;
       }
       if (p === 'aim') return this._aimShot(pos, look);
-      // inside the boat from over the bow quarter: Ward at the locker, Tom huddled nearer
-      pos.copy(this.set.boatPoint(_c.set(1.9, 1.35, -0.75), pos));
-      look.copy(_a).add(_b.set(0, -0.35, 0));
+      // from in front of Ward and to his left, above the gunwale: his face, his hands on the lid
+      pos.copy(this._local(1.3, 1.75, 1.5, pos));
+      look.copy(_a).add(_b.set(0, -0.45, 0));
       V.fov = 52;
       return true;
     }
@@ -2078,9 +2078,10 @@ export class Level9Flare extends PartBase {
 
   _aimShot(pos, look) {
     const A = this._aim;
-    const dir = this._dir(A.yaw, Math.max(A.pitch * 0.85, -5), _b);
-    pos.copy(this._local(-0.45, 1.85, -1.6, pos));
-    look.copy(_a).addScaledVector(dir, 20);
+    // behind and to the right of the head: the arm and the pistol in the lower frame, the sky it points at above
+    const dir = this._dir(A.yaw, Math.max(A.pitch * 0.6, -5), _b);
+    pos.copy(this._local(-0.55, 1.8, -1.7, pos));
+    look.copy(_a).addScaledVector(dir, 5);
     this._view.fov = 60;
     this._view.lambda = 7;
     return true;

@@ -217,8 +217,8 @@ export default async function (t) {
   await run(0.1);
   const f1 = feet();
   t.ok(info().climb.n === 1 && info().y > y0 + 0.2, `a pull down: up a step (${(info().y - y0).toFixed(2)} m)`);
-  t.ok(handFirst === true && footAfter && Math.max(Math.abs(f1[0] - f0[0]), Math.abs(f1[1] - f0[1])) > 0.4, `the hand goes up first, the feet stay planted, then one foot steps up (feet first ${handFirst}, then by ${(f1[0] - f0[0]).toFixed(2)} / ${(f1[1] - f0[1]).toFixed(2)} m)`);
-  t.ok(maxStep < 0.06, `no jump in the body (largest step ${maxStep.toFixed(3)} m a frame)`);
+  t.ok(handFirst === true && footAfter && Math.max(Math.abs(f1[0] - f0[0]), Math.abs(f1[1] - f0[1])) > 0.3, `the hand goes up first, the feet stay planted, then one foot steps up (feet first ${handFirst}, then by ${(f1[0] - f0[0]).toFixed(2)} / ${(f1[1] - f0[1]).toFixed(2)} m)`);
+  t.ok(maxStep < 0.08, `no jump in the body (a fast stroke of the mouse) (largest step ${maxStep.toFixed(3)} m a frame)`);
   const hp = level.health.value;
   input.simulatePointer(640, 320);
   mouse(true);

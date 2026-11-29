@@ -383,11 +383,11 @@ export class Night {
 
     // ---- (WP35) the sea breaking over her: spray off the waterline where it climbs the bridge front and the hull's
     //      sides forward, and now and then a sea bursting up the front
-    this.surf = new ParticleSystem({ capacity: 420, texture: spriteTexture('smoke'), blending: 'normal', fog: false, renderOrder: 7 });
+    this.surf = new ParticleSystem({ capacity: 900, texture: spriteTexture('drop'), blending: 'additive', fog: false, renderOrder: 7 });
     this.surf.mesh.name = 'night:surf';
     this.surf.mesh.visible = false;
     this.content.add(this.surf.mesh);
-    this._surfEm = { position: [0, 0, 0], velocity: [0, 0, 0], life: 2, size: [1.2, 4], color: 0xd8e0e6, colorEnd: 0x46525c, alpha: 0.42, fadeIn: 0.05, fadeOut: 0.65, gravity: -4.5, drag: 0.6, rotation: 0, spin: 0 };
+    this._surfEm = { position: [0, 0, 0], velocity: [0, 0, 0], life: 1, size: [0.25, 0.1], color: 0xc8d4dc, colorEnd: 0x3a4650, alpha: 0.7, fadeIn: 0.02, fadeOut: 0.5, gravity: -7, drag: 0.3, rotation: 0, spin: 0 };
     this._surfLine = []; // level-frame points on the waterline (refreshed with the attitude and the rise)
     this._surfAcc = 0;
     this._burstIn = 1.5;
@@ -468,7 +468,7 @@ export class Night {
     const r = this._rng;
     const e = this._surfEm;
     const g = this.gust;
-    this._surfAcc += h * (40 + 30 * g);
+    this._surfAcc += h * (160 + 120 * g);
     while (this._surfAcc >= 1) {
       this._surfAcc -= 1;
       const p = L[r.chance(0.7) ? Math.floor(r.range(0, Math.min(L.length, 11) - 1e-6)) : Math.floor(r.range(0, L.length - 1e-6))];
@@ -478,10 +478,11 @@ export class Night {
       e.velocity[0] = r.range(-1.5, 0.6) - 2 * g;
       e.velocity[1] = r.range(1.2, 3.6) * (1 + 0.5 * g);
       e.velocity[2] = r.range(-0.8, 0.8) + (p[2] > 0 ? 0.6 : -0.6) * p[3];
-      e.life = r.range(0.8, 1.5);
-      e.size[0] = r.range(0.35, 0.7);
-      e.size[1] = r.range(1.0, 1.9);
-      e.alpha = r.range(0.16, 0.3);
+      e.velocity[1] *= 2.2;
+      e.life = r.range(0.6, 1.2);
+      e.size[0] = r.range(0.18, 0.4);
+      e.size[1] = r.range(0.06, 0.14);
+      e.alpha = r.range(0.35, 0.7);
       e.rotation = r.range(0, 6.28);
       this.surf.emit(e);
     }
@@ -490,17 +491,17 @@ export class Night {
     if (this._burstIn <= 0) {
       this._burstIn = r.range(2.6, 4.6) * (1 - 0.4 * g);
       const p = L[Math.floor(r.range(2, 9))];
-      for (let i = 0; i < 26; i++) {
+      for (let i = 0; i < 120; i++) {
         e.position[0] = p[0] + r.range(-0.4, 0.4);
         e.position[1] = 0.2;
         e.position[2] = p[2] + r.range(-2.2, 2.2);
         e.velocity[0] = r.range(-2.5, 0.2);
         e.velocity[1] = r.range(4.5, 8.5);
         e.velocity[2] = r.range(-1.2, 1.2);
-        e.life = r.range(1.2, 2.0);
-        e.size[0] = r.range(0.6, 1.1);
-        e.size[1] = r.range(1.6, 3.0);
-        e.alpha = r.range(0.22, 0.38);
+        e.life = r.range(0.9, 1.7);
+        e.size[0] = r.range(0.2, 0.45);
+        e.size[1] = r.range(0.08, 0.16);
+        e.alpha = r.range(0.4, 0.8);
         e.rotation = r.range(0, 6.28);
         this.surf.emit(e);
       }

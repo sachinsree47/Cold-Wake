@@ -101,7 +101,7 @@ const TOM_BACK = { x: -0.55, z: -0.55, ry: 0.7 };
 const HERO_BACK = { x: -0.35, z: 0.95, ry: 2.6 }; // after the cabinet is down: beside Hale, facing him
 const LIFT_STAND = { x: CABINET.pivot.x0 + CABINET.dep / 2, z: 0.64, ry: Math.PI }; // at its top end, facing port
 const LIFT_REACH = 0.45; // her feet are this far behind its handholds (they move toward the wall as it comes up: she steps in)
-const DUTCH = 0.2; // on the roof the lens rolls this much of the way with the ship (a little: the deck must be seen to slope)
+const DUTCH = 0.5; // on the roof the lens rolls and pitches half the way with the ship: the horizon tilts plainly, the deck still slopes
 const LADDER = { x: SKY.x + SKY.size / 2 - 0.06 - 0.3, z: SKY.z, ry: BOW, top: ROOF_Y + 0.32 - 1.55 }; // at the rungs; the feet's height with the hands on the coaming
 const COAMING = 0.32; // the skylight's coaming stands this far above the roof
 // out of the skylight: the `climbOut` pose ends half a metre forward and to port of the opening's middle; the level
@@ -719,17 +719,25 @@ export class Level6Wireless extends PartBase {
       this.glow.position.set(p.x - 0.4, ROOF_Y + 2.0, p.z - 0.5);
     }
     this._updateCamera(dt, this.room, this.cam);
-    if (this.onRoof) this._dutch();
+    if (this.onRoof && !this._shots) this._dutch();
     if (this._handOn) this._updateCursor();
   }
 
   /** On the roof the lens rolls part of the way with the ship: the deck still slopes in the picture, the horizon tilts. */
   _dutch() {
+    // (the whole camera turned about the hero by half the ship's tilt: it rolls AND pitches with her, the hero stays
+    // where she was in the picture, and the level sea and horizon swing over in the frame)
     const c = this.camera;
-    c.getWorldDirection(_cam);
+    this._qa.identity().slerp(this.room.quaternion, DUTCH);
+    this.hero.getBonePosition('chest', _a);
+    c.getWorldDirection(_cam).applyQuaternion(this._qa);
+    c.position.sub(_a).applyQuaternion(this._qa).add(_a);
+    // (never down through the roof)
+    _c.copy(c.position);
+    this.room.worldToLocal(_c);
+    if (_c.y < ROOF_Y + 0.35) c.position.y += ROOF_Y + 0.35 - _c.y;
     _b.copy(c.position).add(_cam);
-    _c.set(0, 1, 0).applyQuaternion(this.room.quaternion);
-    c.up.set(0, 1, 0).lerp(_c, DUTCH).normalize();
+    c.up.set(0, 1, 0).applyQuaternion(this._qa);
     c.lookAt(_b);
     c.updateMatrixWorld();
   }
@@ -1354,19 +1362,121 @@ export class Level6Wireless extends PartBase {
   }
 
   /** Back down the skylight (a cut), the wire on its post. */
+  /** A hand or a foot on rung i (moving to rung j, k of the way, in an arc out from the ladder), world, into V. */
+  _rungAt(kind, side, i, j, k, V) {
+    const G = RUNGS;
+    const rungY = (n) => G.bottom + n * G.spacing;
+    const sz = side === 'L' ? -1 : 1; // (facing the bow: the left hand and foot are to port)
+    const lift = Math.sin(Math.PI * k);
+    const g = this.wireless.group;
+    if (kind === 'hand') return g.localToWorld(V.set(G.x - 0.035 - 0.08 * lift, lerp(rungY(i), rungY(j), k), G.z + sz * G.halfW));
+    const y = (n) => (n < 0 ? 0.075 : rungY(n) + 0.07);
+    return g.localToWorld(V.set(G.x - 0.1 - 0.12 * lift, lerp(y(i), y(j), k) + 0.05 * lift, G.z + sz * 0.13));
+  }
+
+  /**
+   * Back down the skylight, the wire on its post: the way up played backward, a real climb. On the roof the knee-over
+   * reversed (the climbOut pose run back: on to the knees beside the opening, the legs let down into it, the feet
+   * finding the top rungs, the arms lowering the body); a cut to the room; then down the rungs, a foot down two rungs,
+   * the body lowered, the hand on that side after it, the other side, to the floor.
+   */
   async _climbDown() {
-    const { ui } = this.game;
+    const { audio } = this.game;
     const p = this.player;
-    await p.walkTo(this._out.x, this._out.z, { heading: BOW, speed: 1.6 });
+    const hero = this.hero;
+    const r = this._rig;
+    await p.walkTo(this._out.x, this._out.z, { heading: BOW, speed: 1.4 });
     if (!this._still('made')) return;
-    await ui.fade(1, 0.3);
-    if (!this._still('made')) return;
+    this._cinema(true);
+    this._setShots(OUT_SHOTS);
+    p.clearAction({ fade: 0.2 });
+    r.on = true;
+    r.x = this._out.x;
+    r.y = ROOF_Y;
+    r.z = this._out.z;
+    r.heading = BOW;
+    const can = CLIPS.climbOut && hero._clip;
+    const dur = can ? hero.duration('climbOut') : 1.2;
+    if (can) {
+      hero.playOnce('climbOut', { fade: 0.3 });
+      hero.setSpeed(0);
+    }
+    const top = ROOF_Y + COAMING;
+    const V = { hand: { L: this._handL, R: this._handR }, foot: { L: this._footL, R: this._footR } };
+    const G = RUNGS;
+    const topRung = Math.floor((G.top - G.bottom) / G.spacing + 1e-6);
+    const at = { hand: { R: topRung, L: topRung }, foot: { L: topRung - 3, R: topRung - 4 } };
+    let feetOn = false;
+    const c0 = this._clock;
+    for (let s = 0; s < dur; ) {
+      await this._wait(1 / 60);
+      if (!this._still('made')) return;
+      s = Math.min(dur, (this._clock - c0) * 0.85); // (a little slower than the way up: going down is careful)
+      const tt = dur - s;
+      if (can) hero._clip.time = tt;
+      climbOutOrigin(tt, _c);
+      const on = smoothstep(0.85, dur, tt);
+      r.x = lerp(SKY.x + _c.z, this._out.x, on);
+      r.z = lerp(SKY.z - _c.x, this._out.z, on);
+      r.y = top + _c.y - COAMING * smoothstep(1.0, 1.5, tt);
+      if (!feetOn && tt <= 0.75) {
+        // the legs are down in the opening: the feet find the top rungs
+        feetOn = true;
+        for (const side of ['L', 'R']) hero.setFootTarget(side, this._rungAt('foot', side, at.foot[side], at.foot[side], 0, V.foot[side]), { blend: 0.25 });
+      }
+    }
+    // cut: the room, from below: down the rungs
     this._toRoom();
-    p.clearAction({ fade: 0 });
-    p.teleport(LADDER.x - 0.25, LADDER.z - 0.45, BOW - 0.4);
+    this._setShots(CLIMB_SHOTS);
+    r.y = LADDER.top;
+    r.x = LADDER.x;
+    r.z = LADDER.z;
+    hero.setSpeed(1);
+    hero.play(this._clip(hero, 'ladder', 'idle'), { fade: 0.15 });
+    hero.setAct(0);
+    for (const side of ['L', 'R']) {
+      hero.setHandTarget(side, this._rungAt('hand', side, at.hand[side], at.hand[side], 0, V.hand[side]), { blend: 0.15, grip: 1 });
+      hero.setFootTarget(side, this._rungAt('foot', side, at.foot[side], at.foot[side], 0, V.foot[side]), { blend: 0.1 });
+    }
+    for (let k = 0; k < 4; k++) {
+      const side = k % 2 ? 'R' : 'L';
+      const f0 = at.foot[side];
+      const f1 = Math.max(-1, f0 - 2);
+      const h0 = at.hand[side];
+      const h1 = h0 - 2;
+      const y0 = r.y;
+      const c1 = this._clock;
+      let knocked = false;
+      for (let u = 0; u < 1; ) {
+        await this._wait(1 / 60);
+        if (!this._still('made')) return;
+        u = Math.min(1, (this._clock - c1) / 0.85);
+        this._rungAt('foot', side, f0, f1, smoothstep(0, 0.4, u), V.foot[side]);
+        r.y = y0 - G.spacing * smoothstep(0.25, 0.75, u);
+        this._rungAt('hand', side, h0, h1, smoothstep(0.55, 0.92, u), V.hand[side]);
+        if (!knocked && u >= 0.4) {
+          knocked = true;
+          audio.play('doorKnock', { volume: 0.35, pitch: 1.4 + 0.1 * k });
+        }
+      }
+      at.foot[side] = f1;
+      at.hand[side] = h1;
+    }
+    // on the floor: hands off the rungs, a step back from the ladder
+    for (const side of ['L', 'R']) {
+      hero.setHandTarget(side, null, { blend: 0.3 });
+      hero.setFootTarget(side, null, { blend: 0.25 });
+    }
+    await this._wait(0.3);
+    if (!this._still('made')) return;
+    r.on = false;
+    p.teleport(LADDER.x, LADDER.z, BOW);
+    p.clearAction({ fade: 0.2 });
+    await p.walkTo(LADDER.x - 0.25, LADDER.z - 0.45, { heading: BOW - 0.4, speed: 1.0 });
+    if (!this._still('made')) return;
+    this._cinema(false);
+    this._endShots(0.8);
     this.cam.yaw = BOW;
-    this.cam.snap();
-    ui.fade(0, 0.4);
   }
 
   // ------------------------------------------------------------------------------------------- the slope
@@ -1953,8 +2063,6 @@ export class Level6Wireless extends PartBase {
     hero.setLookTarget(null);
     this._face(hero, null, 0);
     p.clearAction({ fade: 0.3 });
-    this._cinema(false);
-    this._endShots(0);
     await this._climbDown();
     if (!this._still('made')) return;
     this._setBeat('sos');

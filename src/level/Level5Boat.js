@@ -232,6 +232,15 @@ export class Level5Boat extends PartBase {
         if (!lurch) this._lurchT = 9;
         return true;
       },
+      // the domino, for tests: the door's state (0 open .. 1 shut) and how long it has stood shut (s)
+      door: (k, shutFor = 0) => {
+        const d = this._dom;
+        d.doorK = clamp(Number(k) || 0);
+        d.magnet = d.doorK <= 0 ? d.magnet : false;
+        d.shutAt = d.doorK >= 1 ? this._clock - shutFor : null;
+        this.set.wtDoor?.setShut?.(d.doorK);
+        return true;
+      },
       // put the boat somewhere (afloat phases)
       boatTo: (x, z = 0) => {
         this.boat.x = x;
@@ -297,6 +306,7 @@ export class Level5Boat extends PartBase {
           lurched: this._lurchT >= 0,
           held: this._held,
           lamps: { main: this.set.lamps.main, emergency: this.set.lamps.emergency },
+          domino: this._dom ? { order: this._dom.order.slice(), pump: this._dom.pump, magnet: this._dom.magnet, lamps: this._dom.lamps, junction: this._dom.junction, door: this._dom.doorK, backup: this._dom.backup, forced: this._dom.forced, slipped: this._dom.slipped, chain: { ...this._dom.lines } } : null,
           props: { paddle: this._propSt?.paddle.key ?? null, hat: this._propSt?.hat.key ?? null, paddleParent: this.set.boat.paddle?.parent?.name ?? null },
           padYaw: this._padYaw ?? 0,
           clip: this.hero.current,
@@ -388,7 +398,10 @@ export class Level5Boat extends PartBase {
     audio.startLoop('spark', { volume: 0, fade: 0 });
     ui.setLetterbox(false, 0);
     const beat = checkpoint && BEATS5.includes(checkpoint) ? checkpoint : 'passage';
-    if (!checkpoint) setFlag('gramophone', false);
+    if (!checkpoint) {
+      setFlag('gramophone', false);
+      setFlag('p5domino', null);
+    }
     this._record = !!getFlag('gramophone');
     audio.playMusic(this._record ? 'waltz' : 'tension', { fade: 3, volume: this._record ? 0.55 : 1 });
     this._world(beat);
@@ -2736,7 +2749,8 @@ export class Level5Boat extends PartBase {
     this.phase = 'complete';
     ui.setLetterbox(false, 0);
     ui.clearSubtitle();
-    const total = recordPart(3, 5, { time: this.time, damage: this.health.taken, cleanTasks: Math.max(0, 6 - this._slips), tasks: 6 });
+    const total = recordPart(3, 5, { time: this.time, damage: this.health.taken, cleanTasks: Math.max(0, 6 - this._slips), tasks: 6, order: this._domOrder() });
+    setFlag('p5order', this._domOrder()); // (the chapter's results can name it)
     if (this.onNextPart) {
       // the chapter runs straight on into the wireless room
       this.onNextPart();
@@ -2785,7 +2799,7 @@ export class Level5Boat extends PartBase {
       doorK: saved?.doorK ?? 0,
       shutAt: saved?.shutAt ?? null, // level clock when it shut (null: not shut)
       backup: saved?.backup ?? 0,
-      forced: false,
+      forced: dead && !saved, // (a jump past the board with no board played: the door stands open)
       slipped: false,
       tick: 0,
       lines: {},
@@ -2825,9 +2839,23 @@ export class Level5Boat extends PartBase {
     return { idle: SEA.idle * (off ? DOMINO.idleOff : 1), least: off ? DOMINO.leastOff : SEA.least };
   }
 
-  /** x of the junction box (the set's, or the script's). */
+  /**
+   * The waterline (the sea's edge on the floor, `line`) at which the junction box goes under: the set's floodLine when
+   * the sea can reach it before the clock runs out, else the script's DOMINO.junctionX.
+   */
   _junctionX() {
-    return this.set.junction?.x ?? DOMINO.junctionX;
+    const f = this.set.junction?.floodLine;
+    return Number.isFinite(f) && f > SHUT + 0.15 && f < SEA.start ? f : DOMINO.junctionX;
+  }
+
+  /** Rebuild the chain strip from the state a checkpoint saved (a retry starts with the trouble it had). */
+  _domChainsFromState() {
+    const d = this._dom;
+    if (d.junction) this._chain('pump', 'THE JUNCTION BOX IS UNDER ▸ the green lamps are out');
+    else this._chain('pump', `THE SEA ▸ junction box under in ${this._eta(this._junctionEta())}`);
+    if (d.doorK >= 1) this._chain('magnet', `THE DOOR IS SHUT ▸ ${d.backup > 0.5 ? 'the sea piling up behind it' : 'a little water behind it'} ▸ it will have to be forced`);
+    else if (!d.forced) this._chain('magnet', `W.T. DOOR MAGNET OFF ▸ the door shuts in ${this._eta((1 - d.doorK) * DOMINO.shutTime)}`);
+    this._chain('lamps', `FUSE ORDER ${this._domOrder()}`);
   }
 
   /** Seconds until the sea's edge reaches the junction box at the present rate (Infinity if it never will). */
