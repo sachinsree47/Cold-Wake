@@ -195,6 +195,16 @@ export class Level9Flare extends PartBase {
     shadows(this.crew);
     this.scene.add(this.crew.group);
     this.crew.group.visible = false;
+    // Humanoid reads a hand or foot target's vector every frame (it keeps the reference): this level computes its targets
+    // in shared scratch vectors, so every figure keeps its own copy of each target, taken when it is set
+    for (const h of [this.hero, this.tom, this.crew]) {
+      for (const name of ['setHandTarget', 'setFootTarget']) {
+        const set = h[name]?.bind(h);
+        if (!set) continue;
+        const keep = { L: new THREE.Vector3(), R: new THREE.Vector3() };
+        h[name] = (side, v, opts) => set(side, v ? keep[side].copy(v) : null, opts);
+      }
+    }
     // the winch wire
     this.wire = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 1, 5), new THREE.MeshStandardMaterial({ color: 0x8c9094, metalness: 0.7, roughness: 0.4 }));
     this.wire.visible = false;
@@ -1435,7 +1445,7 @@ export class Level9Flare extends PartBase {
     const V = this._hoverT;
     this._holdHover(dt, V);
     this.set.heli.aimLight(_a.copy(V.boat));
-    this.set.heli.setLight(0.3); // (dimmed over the boat: from the ice above, its beam would fill the picture)
+    this.set.heli.setLight(0); // (out over the boat: it is day now, and from the ice above its beam would fill the picture)
     this._place('idle');
     const crew = this.crew;
     const CHEST = 1.32; // the harness ring over his feet
@@ -1874,7 +1884,7 @@ export class Level9Flare extends PartBase {
     H.ladder.length = Math.max(0, LADDER9.length * (1 - t / 3));
     H.ladder.sway.set(0, 0, 0);
     H.aimLight(_a.set(H.group.position.x, 0, H.group.position.z));
-    H.setLight(0.3 * Math.max(0, 1 - t / 2));
+    H.setLight(0);
     H.group.updateMatrixWorld(true);
     if (this.phase === 'credits') return;
     // Ward sits on the cabin floor by the door; Tom beside him; the crewman with them
@@ -2084,7 +2094,7 @@ export class Level9Flare extends PartBase {
       pos.set(Math.min(this.pos.x, S.edgeX) - 9, this.pos.y + 1.1, this.pos.z + 5);
       _c.subVectors(this.set.flare.pos, this.pos);
       const len = Math.min(_c.length(), 14);
-      look.copy(this.pos).add(_d.set(0, 1.2, 0)).addScaledVector(_c.normalize(), len * clamp(t / 2.5, 0.2, 0.75));
+      look.copy(this.pos).add(_d.set(0, 1.2, 0)).addScaledVector(_c.normalize(), len * clamp(t / 3, 0.15, 0.45));
       V.fov = 62;
       V.lambda = 1.6;
       return true;
@@ -2121,7 +2131,7 @@ export class Level9Flare extends PartBase {
       const V2 = this._hoverT;
       if (t < 7.9) {
         // from the shelf's edge looking down into the boat: the crewman coming down, the two hands, the lift
-        pos.set(S.edgeX + 0.6, S.top + 1.9, V2.boat.z + 3.2);
+        pos.set(S.edgeX + 0.9, S.top + 2.3, V2.boat.z + 4.6);
         look.copy(this.crew.group.position).add(_b.set(0, 1.2, 0));
         V.fov = 50;
       } else {
@@ -2286,8 +2296,8 @@ export class Level9Flare extends PartBase {
       return true;
     }
     if (p === 'ladder') {
-      this._climbL.n = (CATCH_RUNG - TOP_RUNG) / PER_PULL - 1;
-      this._climbL.p = 0.999;
+      this._climbL.n = (CATCH_RUNG - TOP_RUNG) / PER_PULL; // at the top: the next frame hands over to the reach
+      this._climbL.p = 0;
       return true;
     }
     if (p === 'reach') {

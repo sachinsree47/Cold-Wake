@@ -94,11 +94,11 @@ const DOOR_HALF = D.door.halfZ;
 const DOOR_TOP = D.door.top;
 const HALF = { length: 0.95, width: 0.43 }; // the boat (the set's own numbers are used when it gives them)
 const STOP_X = WELL.x1 - HALF.length - 0.05; // where the boat lies under the lay-light: its bow just short of the well's forward edge
-const TORCH = { lit: 9, dark: 20, board: [2.2, 5], close: 3.5, heave: 6, lens: 0.3 }; // close: in close quarters; lens: its disc's brightness there // the torch's strength: lamps alight, lamps out; held on the fuse board
+const TORCH = { lit: 9, dark: 20, foot: 6, board: [1.6, 3.2], close: 3.5, heave: 6, lens: 0.3 }; // close: in close quarters; lens: its disc's brightness there // the torch's strength: lamps alight, lamps out; held on the fuse board
 // The fuse board's close shot: square on, a little aft of its middle (the hero stands at its forward end, an arm
 // reaching in), far enough off for the twelve switches, their labels and the card, and aimed low so that all of it
 // sits in the upper two thirds of the picture, clear of the words and the meter at the bottom.
-const BOARD = { fov: 40, dist: 1.32, aft: 0.25, low: 0.2, stand: { x: D.fuse.x + 0.82, z: -D.halfZ + 0.45, ry: Math.PI + 0.45 }, reach: 0.52, tom: { x: D.fuse.x - 0.8, z: -0.3, ry: Math.PI - 0.5 } };
+const BOARD = { fov: 40, dist: 1.32, aft: 0.25, low: 0.2, stand: { x: D.fuse.x + 0.82, z: -D.halfZ + 0.45, ry: Math.PI + 0.45 }, reach: 0.52, tom: { x: D.fuse.x - 1.25, z: -0.5, ry: Math.PI - 0.7 } };
 const GLOW = { dark: 0.8, boat: 0.7, beat: 1.1 }; // (boat / beat: soft fills, never a key light) // the light that goes with the two of them once the lamps are out
 
 const INTRO_SHOTS = [
@@ -127,6 +127,7 @@ const TOM_HAUL = { x: 0.3, z: 0.32 }; // where the boy kneels to hold Ward's col
 const HANG = { dx: -0.03, pitch: -7, half: 0.08, up: 0.43 };
 const CLIMB_HALF = 0.35; // climbOut's opening: its middle this far aft of its front edge (CLIMB.opening / 2)
 const CLIMB_CLEAR = 0.2; // and on along the deck at the end, clear of the coaming
+const RAM = { y: 0.78, z: 1.0 }; // the paddle held out over the bow to force the door: its middle, from the kneeling origin
 const WOOD_DOWN = 0.06; // the heaving palms: this far under the wardrobe's top edge, flat on its side
 const PADDLE_SWAP = 0.8; // seconds the paddle takes across from one side to the other (PADDLE.sides)
 const _m1 = new THREE.Matrix4();
@@ -1981,6 +1982,7 @@ export class Level5Boat extends PartBase {
     const pose = this._pose;
     if (pose === 'push' || pose === '' || (!b.aboard && pose === 'paddle')) return { paddle: 'boat', hat: 'boat' };
     if (pose === 'strike') return { paddle: 'strike', hat: 'boat' };
+    if (pose === 'paddle' && this.phase === 'force') return { paddle: 'ram', hat: 'boat' };
     if (pose === 'paddle') {
       if (this._held === 'hat') return { paddle: 'wall', hat: 'hand' };
       if (b.duck > 0.25 || this._held === 'none') return { paddle: 'wall', hat: 'boat' };
@@ -2052,6 +2054,8 @@ export class Level5Boat extends PartBase {
       if (key === 'hand' && POSES.PADDLE?.inTop) return P(POSES.PADDLE.inTop);
       if (key === 'wall' && POSES.DUCKB?.board) return P(POSES.DUCKB.board);
       if (key === 'strike' && POSES.STRIKE?.inR) return P(POSES.STRIKE.inR);
+      // (forcing the door: held level out over the bow, its end on the leaf; in the kneeling figure's frame)
+      if (key === 'ram') return (obj.position.set(0, RAM.y, RAM.z + (this._ramK || 0)), obj.quaternion.setFromAxisAngle(_s1.set(1, 0, 0), Math.PI / 2), true);
       if (key === 'hand') return P({ position: [0, 0.105, 0.47], quaternion: [0, 0, 0, 1] });
       if (key === 'wall') return P({ position: [-0.39, 0.18, 0], quaternion: [0.5, 0.5, 0.5, 0.5] });
       if (key === 'strike') return P({ position: [0, 0.22, 0.195], quaternion: [0, 0, 0, 1] });
@@ -2073,12 +2077,13 @@ export class Level5Boat extends PartBase {
       boat.setPaddle?.(key === 'boat' ? 'boat' : key === 'away' ? 'away' : 'hand');
       if (key === 'hand') hero.mount(this._paddleTop()).add(obj);
       else if (key === 'strike') hero.mount('handR').add(obj);
-      else if (key === 'wall') boat.anchors.stern.add(obj); // (DUCKB.board is in the kneeling figure's frame: the stern anchor)
+      else if (key === 'wall') boat.anchors.stern.add(obj);
+      else if (key === 'ram') hero.group.add(obj); // (DUCKB.board is in the kneeling figure's frame: the stern anchor)
     } else {
       boat.setHat?.(key === 'hand' ? 'hand' : key);
       if (key === 'hand') hero.mount('handR').add(obj);
     }
-    if (key === 'hand' || key === 'wall' || key === 'strike') this._propLocal(name, obj, key);
+    if (key === 'hand' || key === 'wall' || key === 'strike' || key === 'ram') this._propLocal(name, obj, key);
     obj.visible = key !== 'away';
   }
 
@@ -3089,6 +3094,16 @@ export class Level5Boat extends PartBase {
     // the door gives a little with each heave (it creaks open against the water) and closes again if he stops
     d.doorK = 1 - 0.25 * t.progress;
     this.set.wtDoor?.setShut?.(d.doorK);
+    // both hands on the paddle held out over the bow, its end on the leaf, driving it with each stroke; the boy ducks
+    this._ramK = damp(this._ramK || 0, t.pulling ? 0.06 : 0, 10, dt);
+    const pad = this.set.boat.paddle;
+    if (pad && pad.parent === this.hero.group && this._propSt?.paddle.k >= 1) pad.position.z = RAM.z + this._ramK;
+    this.hero.group.updateWorldMatrix(true, false);
+    this.hero.group.localToWorld(this._handR.set(-0.08, RAM.y + 0.02, RAM.z - 0.36 + this._ramK));
+    this.hero.group.localToWorld(this._handL.set(0.08, RAM.y + 0.02, RAM.z - 0.18 + this._ramK));
+    this.hero.setHandTarget('L', this._handL, { blend: 0.3, grip: 1 });
+    this.hero.setHandTarget('R', this._handR, { blend: 0.3, grip: 1 });
+    this.tom.setAct(1);
     this.hero.setAct(held ? 0.6 + 0.4 * t.progress : 0.2);
     this.hero.setExpression?.(held ? 'effort' : null, 0.6 + 0.4 * t.progress);
     if (t.hit && held) {
@@ -3112,6 +3127,9 @@ export class Level5Boat extends PartBase {
       this.hero.setExpression?.('fear', 0.7);
       this._after(1.6, () => this.hero.setExpression?.(null));
       this._chain('ride', `THE DOOR GIVES ▸ the surge carries the boat through ▸ it ships water (${Math.round(DOMINO.surgeBilge * s * 100)}%) ▸ BAIL`);
+      this.hero.setHandTarget('L', null, { blend: 0.3 });
+      this.hero.setHandTarget('R', null, { blend: 0.3 });
+      this._ramK = 0;
       this.task = this.rideTask;
       this.phase = 'ride';
       this._doorSurgeT = 1.4;
@@ -3215,7 +3233,7 @@ export class Level5Boat extends PartBase {
     // close under the deck head, in the well and on the deck above every surface is a hand's breadth from the lens:
     // at full strength the torch burnt a white hole in the middle of the picture there
     const close = this._closeTorch();
-    torch.intensity = this._board.on ? TORCH.board[dark ? 1 : 0] : close ? (this.phase === 'heave' ? TORCH.heave : TORCH.close) : dark ? TORCH.dark : TORCH.lit;
+    torch.intensity = this._board.on ? TORCH.board[dark ? 1 : 0] : close ? (this.phase === 'heave' ? TORCH.heave : TORCH.close) : dark ? (this.boat.aboard ? TORCH.dark : TORCH.foot) : TORCH.lit; // (on foot the two of them are close to it: at full strength it burnt her white)
     let aim = null;
     if (this._board.on) {
       // (in the dark he holds the light on the hand's switch, late and shaky; lit, on the middle of the board)

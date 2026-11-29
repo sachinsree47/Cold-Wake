@@ -111,6 +111,11 @@ function colorIce(geo) {
   geo.computeVertexNormals();
   const pos = geo.attributes.position;
   const nor = geo.attributes.normal;
+  // (a vertex shared only by squashed triangles has no normal: give it one, or its NaN light blacks out the bloom)
+  for (let i = 0; i < nor.count; i++) {
+    const l = Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i));
+    if (!(l > 1e-6)) nor.setXYZ(i, -1, 0, 0);
+  }
   const col = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
   const SNOW = new THREE.Color(0xeef3f6);
