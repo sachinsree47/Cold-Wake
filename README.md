@@ -221,14 +221,21 @@ landing, before the swing, or on the top landing.
 2. F at the fuse board on the left-hand wall. **The mouse is your hand:** click a switch to throw it. A card
    beside the switches says which three circuits feed this passage (its last figure is washed out; put the
    cursor on a switch to read its label, and work out which the third must be). A wrong switch starts something
-   somewhere else in the ship.
+   somewhere else in the ship. **This board is the special mechanism (the Domino Protocol, described above):** the
+   three circuits are the passage lamps, the bilge pump and a watertight door's magnet; each stays off once cut,
+   each starts a chain of its own, and the order you cut them in decides the boat ride. A strip on the left of
+   the screen writes each link as it happens.
 3. The lamps go out with one of the three. The boy cannot swim, and a wardrobe lies awash at the water's edge.
    F at it; then **hold the mouse button on its edge and push the mouse away from you, again and again** (or tap
    W) to heave it over on to its back. It floats: it is the boat.
 4. **Hold W** to wade behind it and push it through the first doorway. At the waist Ward climbs in.
 5. **Hold the mouse button to paddle. Move the mouse left and right to steer.** (W paddles too; A and D steer.)
-   What is afloat is shoved aside when you run into it.
-6. A doorway: go through its middle, and **hold Shift to get your heads down**, or a head meets its top.
+   What is afloat is shoved aside when you run into it. The wardrobe leaks, and the ship lurches once and slops
+   more in: **hold F to bail it out with the top hat** (nobody paddles while bailing; a gauge shows the water in
+   the boat).
+6. A doorway: go through its middle, and **hold Shift to get your heads down**, or a head meets its top. If the
+   watertight door has swung shut by the time you reach it, **hold the mouse button and push the mouse away** to
+   force it with the paddle; the surge that follows fills the boat, so bail.
 7. Where the ceiling comes down too low to kneel, the two lie on their backs: **hold the mouse button and stroke
    the mouse toward you** to walk the boat along the ceiling with your palms.
 8. Under the glazed light in the ceiling: **hold the mouse button on the glass to draw the paddle back, let go to
@@ -243,9 +250,9 @@ cable dead, aboard the boat, or under the glazed light.
 
 ## Chapter 3, part two: The Wireless Room
 
-1. Hale, the operator, is pinned by the hand under a steel hatch. F at the hatch; then **hold the mouse button on
-   its edge and push the mouse away from you, again and again** (or tap W) to heave it up. Stop and it sinks
-   back; let go and it drops on him.
+1. Hale, the operator, is pinned under the transmitter's steel cabinet, torn off the wall. F at it; then **hold
+   the mouse button on its end and push the mouse away from you, again and again** (or tap W) to heave it up
+   while the boy drags him clear. Stop and it sinks back; let go and it drops on him.
 2. The set works, but the aerial's wire has torn off its post on the roof. F at the rungs under the skylight.
 3. On the roof the wind comes in gusts, each announced a second ahead: **hold Shift** to get down until it has
    passed, or be blown toward the rail.
@@ -261,6 +268,26 @@ cable dead, aboard the boat, or under the glazed light.
 
 At the key the batteries run down fast (the meter at the top, and the lamps): the position has to be out before
 they are flat. A retry begins with the hatch off, with the wire fast, or with SOS already sent.
+
+## The last boat, and Chapter 4: The Flare
+
+After the wireless room a short film scene plays with nothing to do: Ward lifts the boy into the last lifeboat
+and gets in, and she is lowered away as the ship goes down. It runs straight into the last chapter.
+
+1. Dawn. The boat lies against the iceberg that sank the ship (her paint is scraped along the ice). The other
+   survivors talk; the boy remembers there is a flare pistol in every boat.
+2. The locker: **hold the mouse button on the lid and push the mouse up** to lift it.
+3. Load the pistol with numb fingers, three movements of the mouse: **pull down** to break it open, **drag the
+   cartridge** into the breech, **flick up** to snap it shut. Too slow and the cartridge is dropped.
+4. Climb the ice: **hold the mouse button and pull the mouse down**, once for each reach. Letting go halfway is a
+   slip. At the top, push the mouse up to heave over the lip.
+5. The flare: **raise the mouse until Ward's arm is straight overhead, hold Shift to steady it, and press the
+   button.** It goes straight up. Engines answer from behind the ice.
+6. The helicopter takes the boy up first. Then the ladder: **hold the button where the swinging rung will pass**
+   to catch it, pull to climb, and **hold Shift** when it lurches in the rotor wash.
+7. The crewman's hand: **push the mouse up** as the ring closes.
+
+Then the helicopter's cabin, the last line, the credits and the totals for the whole game.
 
 `?mute=1` in the address turns all sound off.
 ## Project layout
