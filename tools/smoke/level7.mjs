@@ -173,7 +173,8 @@ export default async function (t) {
     await run(0.05);
   }
   input.simulatePointer(cx, cy, false);
-  t.eq(level.phase, 'arm', 'hold the button and stroke the mouse toward you: back up on the arm');
+  t.ok(level.phase === 'haulUp', 'hold the button and stroke the mouse toward you: he hauls himself up, a leg hooked over');
+  t.ok(await until(() => level.phase === 'arm', 4), '...and is back on the arm with no cut');
   const balance = () => {
     const a = level._arm;
     if (!a) return;
@@ -189,9 +190,9 @@ export default async function (t) {
   t.ok(outThere && level.phase === 'knock', 'balanced out along the arm to its head');
   t.ok(toasts.some((x) => /rolling/.test(x)), 'a lurch was warned');
   const knock = level.knockTask;
-  await until(() => level._swing > 0.05, 6);
+  await until(() => level._swing > 0.12 && level._swingV > 0, 8);
   input.simulatePointer(cx, cy, true);
-  await run(0.6);
+  await run(0.5);
   input.simulatePointer(cx, cy, false);
   await run(0.1);
   t.ok(knock.blowsLeft === ARM.strike.blows, 'a blow while the rope is taut does nothing');

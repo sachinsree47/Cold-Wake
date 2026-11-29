@@ -513,8 +513,10 @@ export default async function (t) {
     t.ok(dom().order.join() === '3,7,11', `the order is kept (${dom().order.join(' ▸ ')})`);
     await run(40);
     t.ok(info().line < l0 - 0.15, `with the pump off the sea's edge creeps further and faster before the launch (${l0.toFixed(2)} -> ${info().line.toFixed(2)})`);
-    t.ok(dom().door > 0.4 && dom().door < 1, `the door is swinging shut (${dom().door.toFixed(2)})`);
-    await run(40);
+    t.ok(dom().door === 0, 'the catch still holds it for a while (ticking)');
+    await run(25);
+    t.ok(dom().door > 0.3 && dom().door < 1, `then the door swings shut (${dom().door.toFixed(2)})`);
+    await run(20);
     t.ok(dom().door === 1 && /SHUT/.test(dom().chain.magnet), 'shut: it dams the passage');
     await run(30);
     t.ok(dom().backup > 0.4, `the pump off: the sea piles up behind it (backup ${dom().backup.toFixed(2)})`);
@@ -574,7 +576,7 @@ export default async function (t) {
     level.debug.skipTo('ride');
     await run(0.3);
     level._dom.forced = false;
-    level.debug.door(0.5);
+    level.debug.door(0.25);
     level.debug.bilge(0.05, { lurch: false });
     level.debug.boatTo(BH2 - 1.25, 0);
     pointAt('lane:0');
@@ -583,7 +585,7 @@ export default async function (t) {
     await until(() => info().boat.x > BH2 + 1.0 || level.phase === 'force', 12);
     input.simulate('ShiftLeft', false);
     mouse(false);
-    t.ok(level.phase !== 'force' && dom().slipped && info().boat.x > BH2, 'the door half shut: quick enough, they slip under it');
+    t.ok(level.phase !== 'force' && dom().slipped && info().boat.x > BH2, 'the door a quarter shut: quick enough, they shove past the leaf and through');
     level.dispose();
     // fairness: the worst order (the pump first: the sea at its furthest at the launch) still leaves the lay-light in reach
     const worst = (SEA.start - DOMINO.leastOff - SEA.lurch - SHUT) / SEA.rate;

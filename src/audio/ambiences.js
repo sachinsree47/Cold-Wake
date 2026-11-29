@@ -244,6 +244,32 @@ export const AMBIENCE_DEFS = {
     ],
   },
 
+  /** Part 9: dawn at the foot of the iceberg. A calm swell slapping the boat and the ice, a light wind, the ice
+   * creaking and calving now and then. Nothing of the ship is left. */
+  dawn: {
+    space: { wide: 0.5 },
+    layers: [
+      { loop: 'ocean', gain: 0.55, lp: 1600, wide: 0.3 },
+      { loop: 'lap', gain: 0.35, wide: 0.2 },
+      { loop: 'wind', gain: 0.22, wide: 0.3 },
+    ],
+    scatter: [
+      { sfx: 'iceCrack', every: [9, 18], volume: [0.12, 0.25], intensity: [0.2, 0.6], pan: 0.8 },
+      { sfx: 'iceChunk', every: [20, 40], volume: [0.1, 0.2], intensity: [0.2, 0.5], pan: 0.9 },
+    ],
+  },
+
+  /** Part 9 while the helicopter must be found by ear: the dawn turned right down, no events, so the level's
+   * 'engine' loop (louder the more squarely Ward faces it) is what stands out. */
+  dawnHush: {
+    space: { wide: 0.4 },
+    layers: [
+      { loop: 'ocean', gain: 0.28, lp: 900, wide: 0.3 },
+      { loop: 'wind', gain: 0.1, wide: 0.3 },
+    ],
+    scatter: [],
+  },
+
   cabinFlood: {
     layers: [
       { loop: 'waterRush', gain: between(0.35, 0.65), flood: true, room: 0.3 },

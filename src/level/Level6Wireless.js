@@ -2444,7 +2444,7 @@ export class Level6Wireless extends PartBase {
         { label: 'Damage taken', value: String(Math.round(total.damage)) },
         { label: 'Slips', value: String(Math.max(0, total.tasks - total.cleanTasks)) },
       ],
-      nextTitle: CHAPTERS[3] ? CHAPTERS[3].title : null,
+      nextTitle: CHAPTERS[4] ? CHAPTERS[4].title : null, // (the next chapter played is The Flare: the boat deck chapter was cut)
       onContinue: this.onContinue ? () => this.onContinue() : undefined,
       onReplay: () => (this.onReplayChapter || this.onRestart)?.(null),
       onMenu: () => this.onQuit?.(),

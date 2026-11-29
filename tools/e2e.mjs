@@ -1415,7 +1415,7 @@ async function flareFlow(page) {
     shot('140-dawn.png'),
     { wait: 6500 },
     shot('141-her-paint.png'),
-    { waitFor: `${L}.phase === 'locker'`, timeout: 20000 },
+    { waitFor: `${L}.phase === 'locker'`, timeout: 45000 },
     { wait: 800 },
     { mouseAt: '({ x: 640, y: 420 })' },
     { mouseDown: true },

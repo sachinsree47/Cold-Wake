@@ -92,7 +92,7 @@ export class SceneDirector {
     const grow = Math.min(0.12, this._inBeat / 150);
     const drift = 0.05 * Math.sin((2 * Math.PI * t) / 47) + 0.03 * Math.sin((2 * Math.PI * t) / 29 + 1.3);
     const energy = Math.min(1, Math.max(0, res.energy + grow + drift));
-    this.plan = { part: res.part, beat: ctx.beat, phase: ctx.phase, state: res.state, place: res.place, energy, key: res.key || 0 };
+    this.plan = { part: res.part, beat: ctx.beat, phase: ctx.phase, state: res.state, place: res.place, energy, key: res.key || 0, quiet: !!res.quiet, hold: !!res.hold }; // prettier-ignore
     return this.plan;
   }
 

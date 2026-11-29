@@ -113,7 +113,8 @@ export default async function (t) {
   t.ok(boat.containsPoint(v), 'Ward is in the boat');
   level.tom.getBonePosition('head', w);
   t.ok(boat.containsPoint(new THREE.Vector3(w.x, boat.min.y + 0.1, w.z)) && v.distanceTo(w) < 2.5, 'Tom close by him in the boat');
-  t.ok(await until(() => level.phase === 'locker', 25), 'the scene plays, then the locker');
+  t.ok(await until(() => level.phase === 'locker', 45), 'the opening cards, the scene, then the locker');
+  t.ok(cards.some((o) => o.title === LINES9.gotAway) && cards.some((o) => o.title === LINES9.firstLight), 'the cards say how they got here: the last boat at twenty past two; first light');
   for (const id of ['paint', 'ice', 'tomHit', 'locker']) t.ok(said.includes(LINES9[id]), `said: "${LINES9[id]}"`);
   await run(0.8);
   t.ok(hero.handError('L') < 0.1 && hero.handError('R') < 0.1, `both hands under the lid's edge (${hero.handError('L').toFixed(2)} / ${hero.handError('R').toFixed(2)})`);

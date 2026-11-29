@@ -237,6 +237,7 @@ export class Level5Boat extends PartBase {
         const d = this._dom;
         d.doorK = clamp(Number(k) || 0);
         d.magnet = d.doorK <= 0 ? d.magnet : false;
+        d.magnetAt = d.magnet ? null : this._clock - DOMINO.hold;
         d.shutAt = d.doorK >= 1 ? this._clock - shutFor : null;
         this.set.wtDoor?.setShut?.(d.doorK);
         return true;
@@ -1745,18 +1746,28 @@ export class Level5Boat extends PartBase {
     const jamb = BH2 - 0.12;
     // the domino: the watertight door, shut (or near enough), stops the boat; it must be forced
     const dm = this._dom;
-    if (dm && !dm.forced && b.x + HALF.length <= jamb && bowX > jamb - 0.04) {
-      if (dm.doorK >= DOMINO.block) {
+    // (the leaf swings shut across the passage AFT of the bulkhead, 1.18 m from its hinge: while it is moving the boat
+    // is held outside its sweep; once it is shut the bow can go up to it)
+    const sweep = (this.set.wtDoor?.x ?? BH2) - 1.3;
+    if (dm && !dm.forced && b.x + HALF.length <= jamb && dm.doorK >= DOMINO.block && dm.doorK < 1 && bowX > sweep) {
+      nx = Math.min(nx, sweep - HALF.length);
+      b.v = Math.min(b.v, 0);
+      dm.slam = true; // (the water piling against it slams the rest of the way)
+      if (this._once('doorSwinging')) this._chain('ride', 'THE DOOR SWINGS SHUT in front of the boat ▸ the water slams it ▸ it must be forced');
+    }
+    if (dm && !dm.forced && b.x + HALF.length <= jamb && bowX > (dm.doorK >= 1 ? jamb - 0.04 : sweep)) {
+      if (dm.doorK >= 1) {
         b.x = jamb - 0.05 - HALF.length;
         b.v = 0;
         this._forceBegin();
         return;
       }
-      if (dm.doorK > 0.25 && !dm.slipped) {
+      if (!dm.magnet && dm.doorK < DOMINO.block && !dm.slipped) {
         dm.slipped = true;
-        dm.forced = true; // (it stops where it is, jammed on the boat's frame: no longer closing)
+        dm.forced = true; // (no longer closing: the bow shoves the leaf back against the wall as they go: _domUpdate)
+        dm.pushBack = true;
         this._say(LINES5.slipped, 1.4, true);
-        this._chain('ride', `THE DOOR IS ${Math.round(dm.doorK * 100)}% SHUT ▸ quick enough: under it before it closes ▸ heads down`);
+        this._chain('ride', `THE DOOR IS ${Math.round(dm.doorK * 100)}% SHUT ▸ quick enough: the bow shoves it back ▸ through before it closes`);
       }
     }
     if (b.x + HALF.length <= jamb && bowX > jamb && Math.abs(b.z) > DOOR_HALF - HALF.width - 0.01) {
@@ -2798,6 +2809,8 @@ export class Level5Boat extends PartBase {
       junction: saved?.junction ?? false,
       doorK: saved?.doorK ?? 0,
       shutAt: saved?.shutAt ?? null, // level clock when it shut (null: not shut)
+      magnetAt: dead ? this._clock - DOMINO.hold : null, // level clock when the magnet let go
+      slam: false,
       backup: saved?.backup ?? 0,
       forced: dead && !saved, // (a jump past the board with no board played: the door stands open)
       slipped: false,
@@ -2852,9 +2865,9 @@ export class Level5Boat extends PartBase {
   _domChainsFromState() {
     const d = this._dom;
     if (d.junction) this._chain('pump', 'THE JUNCTION BOX IS UNDER ▸ the green lamps are out');
-    else this._chain('pump', `THE SEA ▸ junction box under in ${this._eta(this._junctionEta())}`);
+    else this._chain('pump', `THE SEA ▸ junction box under ${this._junctionWhen()}`);
     if (d.doorK >= 1) this._chain('magnet', `THE DOOR IS SHUT ▸ ${d.backup > 0.5 ? 'the sea piling up behind it' : 'a little water behind it'} ▸ it will have to be forced`);
-    else if (!d.forced) this._chain('magnet', `W.T. DOOR MAGNET OFF ▸ the door shuts in ${this._eta((1 - d.doorK) * DOMINO.shutTime)}`);
+    else if (!d.forced) this._chain('magnet', `W.T. DOOR MAGNET OFF ▸ the door is swinging shut ▸ shut in ${this._eta((1 - d.doorK) * DOMINO.shutTime)}`);
     this._chain('lamps', `FUSE ORDER ${this._domOrder()}`);
   }
 
@@ -2866,8 +2879,19 @@ export class Level5Boat extends PartBase {
     if (this.line <= jx) return 0;
     const afloat = AFLOAT.has(this.phase) || this.boat.aboard;
     const sea = this._domSea();
-    if (!afloat && SEA.start - sea.least > jx) return Infinity; // (it stops creeping short of the box until the launch)
+    // (before the launch it stops creeping short of the box: then it goes on, afloat, at SEA.rate)
+    if (!afloat && SEA.start - sea.least > jx) return (Math.min(this.line, SEA.start - sea.least) - jx) / SEA.rate;
     return (this.line - jx) / (afloat ? SEA.rate : sea.idle);
+  }
+
+  /** "in 0:40" / "about 0:40 into the ride" / "soon": when the junction box goes under, in words for the strip. */
+  _junctionWhen() {
+    const eta = this._junctionEta();
+    if (!Number.isFinite(eta)) return 'later';
+    const afloat = AFLOAT.has(this.phase) || this.boat.aboard;
+    const sea = this._domSea();
+    if (!afloat && SEA.start - sea.least > this._junctionX()) return `about ${this._eta(eta)} into the ride`;
+    return `in ${this._eta(eta)}`;
   }
 
   /** A chain's line in the strip (by system); it flashes for a moment when it changes. */
@@ -2903,13 +2927,14 @@ export class Level5Boat extends PartBase {
         // (the water is already at the box: it shorts at once)
         this._chain('pump', 'BILGE PUMP OFF ▸ the water is already at the junction box ▸ it shorts NOW');
         this._domJunction();
-      } else this._chain('pump', `BILGE PUMP OFF ▸ the sea rises ${DOMINO.idleOff}x faster ▸ junction box under in ${this._eta(this._junctionEta())} ▸ green lamps will fail`);
+      } else this._chain('pump', `BILGE PUMP OFF ▸ the sea rises ${DOMINO.idleOff}x faster ▸ junction box under ${this._junctionWhen()} ▸ green lamps will fail`);
     } else if (sys === 'magnet') {
       d.magnet = false;
+      d.magnetAt = this._clock;
       audio.play('doorThump', { intensity: 0.5, pitch: 0.6 });
       this._after(0.9, () => this._say(LINES5.magnetOff, 1.4, false, TOM));
       this._after(2.5, () => this._say(LINES5.magnetWhy, 1.8, false));
-      const left = (1 - d.doorK) * DOMINO.shutTime;
+      const left = DOMINO.hold + (1 - d.doorK) * DOMINO.shutTime;
       this._chain('magnet', d.pump ? `W.T. DOOR MAGNET OFF ▸ the door shuts in ${this._eta(left)} ▸ the pump still runs: little water will back up behind it` : `W.T. DOOR MAGNET OFF ▸ the door shuts in ${this._eta(left)} ▸ the PUMP IS OFF: the sea will pile up behind it`);
     } else {
       d.lamps = false;
@@ -2936,6 +2961,7 @@ export class Level5Boat extends PartBase {
       this._chain('pump', d.junction ? 'BILGE PUMP ON ▸ too late for the junction box' : 'BILGE PUMP ON ▸ the sea is held back again');
     } else if (sys === 'magnet') {
       d.magnet = true;
+      d.magnetAt = null;
       this._chain('magnet', d.doorK > 0.02 ? 'W.T. DOOR MAGNET ON ▸ the door swings back open' : 'W.T. DOOR MAGNET ON ▸ the door is held open');
     } else {
       d.lamps = true;
@@ -2964,12 +2990,26 @@ export class Level5Boat extends PartBase {
     const set = this.set;
     // the junction box
     if (!d.junction && this.line <= this._junctionX()) this._domJunction();
+    // (slipped past a door still closing: the bow has shoved the leaf back open)
+    if (d.pushBack && d.doorK > 0) {
+      d.doorK = Math.max(0, d.doorK - dt / 1.0);
+      set.wtDoor?.setShut?.(d.doorK);
+    }
     // the watertight door: the magnet off, it swings shut; on again (and not yet forced) it swings back open
     if (!d.forced) {
       const want = d.magnet ? 0 : 1;
-      if (d.doorK !== want) {
+      // (the catch holds it DOMINO.hold s, ticking, then it swings; in front of a waiting boat the backed-up flow slams it)
+      const held = want && d.magnetAt !== null && this._clock - d.magnetAt < DOMINO.hold && !d.slam;
+      if (held) {
+        d.tick -= dt;
+        if (d.tick <= 0) {
+          d.tick = 0.9;
+          audio.play('doorKnock', { volume: 0.12, pitch: 2.1 });
+        }
+      }
+      if (d.doorK !== want && !held) {
         const was = d.doorK;
-        d.doorK = want ? Math.min(1, d.doorK + dt / DOMINO.shutTime) : Math.max(0, d.doorK - dt / 6);
+        d.doorK = want ? Math.min(1, d.doorK + dt / (d.slam ? 1.6 : DOMINO.shutTime)) : Math.max(0, d.doorK - dt / 6);
         set.wtDoor?.setShut?.(d.doorK);
         d.tick -= dt;
         if (d.tick <= 0 && d.doorK > 0 && d.doorK < 1) {
@@ -2992,7 +3032,7 @@ export class Level5Boat extends PartBase {
     // the strip: the junction's countdown while it is coming, and the fresh flashes going off
     if (!d.junction && !d.pump && d.lines.pump && d.lines.pump.startsWith('BILGE PUMP OFF ▸ the sea')) {
       const eta = this._junctionEta();
-      if (Number.isFinite(eta)) this._chain('pump', `BILGE PUMP OFF ▸ the sea rises faster ▸ junction box under in ${this._eta(eta)} ▸ green lamps will fail`);
+      if (Number.isFinite(eta)) this._chain('pump', `BILGE PUMP OFF ▸ the sea rises faster ▸ junction box under ${this._junctionWhen()} ▸ green lamps will fail`);
     }
     if (Object.values(d.fresh).some((t) => t > this._clock - dt && t <= this._clock)) this._chainShow();
   }

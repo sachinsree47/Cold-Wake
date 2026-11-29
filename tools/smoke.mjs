@@ -64,7 +64,7 @@ function fakeGame() {
 // Tests left out of a run of "every test" (name them on the command line to run them anyway):
 //   level7, level8   the first Chapter 4 levels (27-28 Nov 2026), never run to the end and not in the game: one of
 //                    them loops for ever. They go when Chapter 4 is rebuilt to the story of 28 Nov.
-const PARKED = [];
+const PARKED = ['level7', 'level8']; // (cut from the story: not registered in src/main.js)
 
 const requested = process.argv.slice(2);
 const files = fs

@@ -72,6 +72,24 @@ export default async function (t) {
   t.eq(resolveScene({ part: 4, beat: 'somethingNew' }, 0.1).state, 'dread', 'an unknown beat at a very low level intensity is dread');
   t.ok(resolveScene({ part: 'level3', beat: 'climb' }).place === 'shaft' && resolveScene({ part: 'level3', beat: 'arrive' }).place === 'lobby', 'the lift part moves between the lobby and the shaft'); // prettier-ignore
   t.ok(resolveScene({ part: 6, beat: 'roof' }).state === 'wonder' && resolveScene({ part: 6, beat: 'roof' }).place === 'roof', 'the roof at night is wonder, on the roof bed'); // prettier-ignore
+  // Part 7 and Part 9: the final names
+  for (const b of ['start', 'deck', 'pell', 'davit', 'board']) t.ok(resolveScene({ part: 7, beat: b }).known.beat, `part 7 knows beat "${b}"`);
+  for (const b of ['dawn', 'locker', 'load1', 'fire1', 'thud', 'climb', 'load2', 'fire2', 'seen', 'tom', 'ladder', 'hand', 'lifted']) t.ok(resolveScene({ part: 9, beat: b }).known.beat, `part 9 knows beat "${b}"`); // prettier-ignore
+  const track = resolveScene({ part: 'level9', beat: 'fire2', phase: 'track' }, 0.5);
+  t.ok(track.quiet && track.place === 'dawnHush' && track.state === 'dread', 'finding the helicopter by ear: the score quiet, the bed hushed');
+  t.ok(resolveScene({ part: 9, beat: 'lifted', phase: 'lifted' }).state === 'release' && resolveScene({ part: 9, beat: 'lifted', phase: 'credits' }).state === 'wonder', 'the ending is release, then wonder'); // prettier-ignore
+  t.ok(resolveScene({ part: 9, beat: 'lifted', phase: 'credits' }).hold, 'the credits hold the score although the level stops its music');
+  t.ok(resolveScene({ part: 7, beat: 'davit', phase: 'arm' }).place === 'roof' && resolveScene({ part: 7, beat: 'board', phase: 'leaving' }).place === 'openSea', 'part 7 goes out over the sea on the davit and away on the open sea'); // prettier-ignore
+  t.ok(MOODS[resolveScene({ part: 5, beat: 'fuses', phase: 'pumpStops' }).state], 'a new Part 5 phase falls back');
+  const held = new AudioEngine(t.game());
+  held.playMusic('flood');
+  held.setContext({ part: 9, beat: 'lifted', phase: 'credits' });
+  held.update(1 / 60);
+  held.stopMusic({ fade: 4 });
+  held.setContext({ part: 9, beat: 'lifted', phase: 'credits' });
+  held.update(1 / 60);
+  t.ok(held.music === null && held.scene?.hold && held.scene.state === 'wonder', 'stopMusic over the credits still reads as stopped; the scene holds');
+
   const lo = resolveScene({ part: 4, beat: 'flight1' }, 0).energy;
   const hi = resolveScene({ part: 4, beat: 'flight1' }, 1).energy;
   t.ok(hi > lo + 0.3, `the level's intensity nudges the energy within the scene (${lo.toFixed(2)} .. ${hi.toFixed(2)})`);

@@ -74,7 +74,7 @@ const D = BOATDECK;
 const A = D.anchors;
 const G = 9.81;
 const PLAYING = new Set(['start', 'roam', 'arm', 'hang', 'knock', 'hold', 'door', 'catch']);
-const PAUSABLE = new Set([...PLAYING, 'intro', 'opening', 'scene', 'climbArm', 'freed', 'drop', 'board', 'away', 'end']);
+const PAUSABLE = new Set([...PLAYING, 'intro', 'opening', 'scene', 'climbArm', 'haulUp', 'freed', 'drop', 'board', 'away', 'end']);
 const MUSIC = { deck: 0.55, pell: 0.3, davit: 0.75, tom: 0.6, door: 0.85, run: 1, rail: 1 };
 // (the order of the world's states: the beats of the part, then the old ones that are cut - door, run, rail - kept only
 // so that no state of theirs is ever reached; 'tom' is the boarding's first half)
@@ -630,6 +630,7 @@ export class Level7Boat extends PartBase {
     else if (ph === 'catch') this._updateCatch(dt);
     else if (ph === 'climbArm') this._updateClimbArm(dt);
     else if (ph === 'start') this._updateStart(dt);
+    else if (ph === 'haulUp') this._updateHaulUp(dt);
     if (this._boardJump) this._updateBoardJump(dt);
     if (this._heroIn) this._placeHeroIn();
     if (this._freed) this._updateFreed(dt);
@@ -1667,12 +1668,55 @@ export class Level7Boat extends PartBase {
   /** Back up on the arm (a cut, the next shot): balancing again where he was. */
   _armUp() {
     const { ui } = this.game;
-    const s = this._arm ? this._arm.s : 0.1;
     ui.hideMash();
-    this.hero.setAct(0);
-    this.hero.setAim(0, 0);
-    this._armBegin(s);
-    this._arm.b = 0;
+    // (no cut) the hands stay on the flange; a leg swung up and hooked over the arm, the other after it, and up to stand
+    const s = this._arm ? this._arm.s : 0.1;
+    const t = armTop(s);
+    const hero = this.hero;
+    this._world3(FX + 0.075, t.y - 2 * DAVIT.arm - 0.01, t.z, this._handL);
+    this._world3(FX - 0.075, t.y - 2 * DAVIT.arm - 0.01, t.z, this._handR);
+    hero.setHandTarget('L', this._handL, { blend: 0, grip: 1 });
+    hero.setHandTarget('R', this._handR, { blend: 0, grip: 1 });
+    hero.setAim(0, 0);
+    hero.play(this._clip(hero, 'ladder', 'idle'), { fade: 0.3 });
+    hero.setExpression?.('effort', 1);
+    // the hang's ring is at the hands; the climb's origin is at the feet, ~1.95 under them
+    this._rigTo(FX, t.y - 2 * DAVIT.arm - 0.02 - 1.95, t.z - 0.05, 0);
+    this.phase = 'haulUp';
+    this._haul = { t: 0, s, y0: this._rig.y, z0: this._rig.z };
+  }
+
+  /** Each frame of the haul back up on to the arm (see _armUp). */
+  _updateHaulUp(dt) {
+    const H = this._haul;
+    const hero = this.hero;
+    const r = this._rig;
+    if (!H) return;
+    H.t += dt;
+    const k = Math.min(1, H.t / 1.5);
+    const t = armTop(H.s);
+    // the body: a heave up level with the arm (the arms bending), then over on to it and up
+    r.y = lerp(H.y0, t.y, smoothstep(0.1, 0.9, k));
+    r.z = lerp(H.z0, t.z, smoothstep(0.3, 1, k));
+    // the legs: the left swung up and hooked over the flange first, the right brought up after it
+    const ank = 0.08;
+    if (k < 0.15) this._world3(FX + 0.1, r.y + ank, r.z - 0.05, this._footL);
+    else this._world3(FX + 0.05, t.y + ank, t.z + 0.12, this._footL);
+    if (k < 0.55) this._world3(FX - 0.1, r.y + ank + 0.1 * smoothstep(0.3, 0.55, k), r.z - 0.05, this._footR);
+    else this._world3(FX - 0.045, t.y + ank, t.z - 0.06, this._footR);
+    hero.setFootTarget('L', this._footL, { blend: 0.2 });
+    hero.setFootTarget('R', this._footR, { blend: 0.2 });
+    if (k < 0.85) {
+      hero.setHandTarget('L', this._handL, { blend: 0.2, grip: 1 });
+      hero.setHandTarget('R', this._handR, { blend: 0.2, grip: 1 });
+    }
+    hero.setAct(0.6 + 0.4 * Math.sin(Math.PI * k));
+    if (k >= 1) {
+      this._haul = null;
+      hero.setAct(0);
+      this._armBegin(H.s);
+      this._arm.b = 0;
+    }
   }
 
   // ------------------------------------------------------------------------------------------- beat 3: the jam

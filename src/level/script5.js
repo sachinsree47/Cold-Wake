@@ -85,14 +85,15 @@ export const DOMINO = {
   names: { 3: 'LIGHTING MAIN', 7: 'BILGE PUMP', 11: 'W.T. DOOR MAGNET' },
   idleOff: 3,
   leastOff: 0.2,
-  junctionX: 7.25,
+  junctionX: 7.2, // (the sea's edge at the foot of the set's box, x 7.15: its own floodLine is beyond the clock)
   readR: 0.2,
   torchLag: 2.2,
   warnDark: 0.9,
-  shutTime: 70,
+  hold: 48, // (s the catch still holds the leaf after the magnet lets go, ticking)
+  shutTime: 30, // (s it then takes to swing shut)
   fill: 60,
   pumpHelps: 0.4,
-  block: 0.75,
+  block: 0.35, // (more shut than this, the leaf stands across the passage: no boat gets by it)
   hard: 1.5,
   surgeV: 1.1,
   surgeBilge: 0.45,

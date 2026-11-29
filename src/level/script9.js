@@ -92,6 +92,8 @@ export const CREW9 = { speaker: 'The crewman', role: 'man' };
 export const TOM_VOICE = { speaker: 'Tom', role: 'child' };
 
 export const LINES9 = {
+  gotAway: 'The last boat got away at twenty past two.',
+  firstLight: 'First light.',
   paint: "That's her paint.",
   ice: "...It's the ice.",
   tomHit: 'Is that what hit us?',
@@ -154,6 +156,6 @@ export const GAME_OVER9 = {
 export const CREDITS9 = [
   { kicker: 'A game made entirely in code', title: 'Every ship, sea, face and sound', subtitle: 'built from nothing, in the browser' },
   { kicker: 'With', title: '{full}', subtitle: 'as Ward' },
-  { kicker: 'And', title: 'Tom, Amos Pell, Hale', subtitle: 'the officer, the bosun, the crewman, and Admiral the parrot' },
+  { kicker: 'And', title: 'Tom and Hale', subtitle: 'the crewman, and Admiral the parrot' },
   { kicker: 'The S.S. Meridian', title: 'Port Halden, winter 1958', subtitle: 'a story that never happened' },
 ];

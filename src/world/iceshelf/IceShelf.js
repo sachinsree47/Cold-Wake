@@ -81,13 +81,13 @@ function topAt(x, z) {
 }
 
 /** The near face along the boat and the climb: z within climbZ +- half, y from y0 to the top, a 0.25 m grid. */
-const FACE = { half: 9, y0: -2.5, step: 0.25 };
+const FACE = { half: 14, y0: -2.5, step: 0.25 }; // the whole seaward edge the camera sees
 
 /** The near face's x at (z, y): in front of the shelf's coarse wall, bulging and fluted, rounding back into the top. */
 function faceX(z, y) {
   const bulge = 0.12 + 0.1 * fbm2(z * 0.7, y * 0.5, 3, 71) + 0.05 * fbm2(z * 2.1, y * 1.7, 2, 73) + 0.06 * Math.exp(-(((y - 0.4) / 0.6) ** 2)) * -1;
   const lip = smooth(S.top - 0.45, S.top, y); // the edge of the top rounds over
-  return S.edgeX - 0.16 - Math.max(0.02, bulge) * (1 - lip) + 0.3 * lip * lip;
+  return edgeX(z) - 0.16 - Math.max(0.02, bulge) * (1 - lip) + 0.3 * lip * lip;
 }
 
 function paintTexture() {

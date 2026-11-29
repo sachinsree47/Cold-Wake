@@ -26,7 +26,8 @@ export class Level6State {
     this.level.onRestart = (checkpoint) => this._leave('level6', { checkpoint: checkpoint || null, carry: true });
     this.level.onQuit = () => this._leave('title', {});
     this.level.onReplayChapter = () => this._leave(game.hasState('level5') ? 'level5' : 'level6', {}); // Replay on the results: the chapter again
-    if (game.hasState('level7')) this.level.onContinue = () => this._leave('level7', {});
+    // (the boat deck chapter was cut: from the wireless room the story goes straight to the ice)
+    if (game.hasState('level9')) this.level.onContinue = () => this._leave('level9', {});
     const checkpoint = params.checkpoint || null;
     if (!checkpoint) beginPart(3, false); // (a retry keeps the checkpoint and the health saved at it)
     this.level.start({ checkpoint, carry: !!params.carry });

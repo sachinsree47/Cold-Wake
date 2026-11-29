@@ -44,7 +44,10 @@ export const CHAPTERS = [
   { n: 2, state: 'level3', kicker: 'Chapter Two', title: 'Someone Inside', parts: [3, 4] },
   { n: 3, state: 'level5', kicker: 'Chapter Three', title: 'The Message', parts: [5, 6] },
   { n: 4, state: 'level7', kicker: 'Chapter Four', title: 'The Last Boat', parts: [7, 8] },
-  { n: 5, state: 'level9', kicker: 'Chapter Five', title: 'The Flare', parts: [9] },
+  // (Chapter Four of the outline, "The Last Boat", was cut on 29 November 2026: its states are not registered in
+  // src/main.js, so nothing offers it. The game goes from the wireless room to the ice, and this is its fourth
+  // chapter on screen. The entry above stays so that part and chapter numbers keep their places.)
+  { n: 5, state: 'level9', kicker: 'Chapter Four', title: 'The Flare', parts: [9] },
 ];
 
 /**

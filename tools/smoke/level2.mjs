@@ -391,7 +391,7 @@ export default async function (t) {
   t.ok(y0 > 0.2 && lowest >= y0 - 0.02, `the hero starts at the surface (${y0.toFixed(2)} m up) and is never put down under the water`);
   t.ok(level.hero.group.position.y > y0 + 0.4, 'and climbs out of it up the stairs');
   t.eq(said.filter((l) => l === LINES2.tally).length, tallyBefore, 'the tally is under water: it is not read out');
-  await real(2200);
+  await real(6000); // (the ending runs on real timers and has grown a little longer)
   t.eq(level.phase, 'complete', 'the chapter completes from deep water too');
   ui.hideLevelComplete();
   ui.fade(0, 0);

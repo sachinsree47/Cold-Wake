@@ -78,6 +78,7 @@ const crossed = (a, b, m) => a < m && b >= m;
 const CATCH_RUNG = 20;
 const PER_PULL = 2;
 const TOP_RUNG = 2;
+const OPENING = 5.8; // seconds of the opening cards before the dawn film runs
 const LIFT_MOUNT = LIFT.mountAt; // from here in mountShoulders the boy sits on the adult's mount('shoulders')
 /** In the boat (her frame, x toward the bow, z to starboard): where they are. */
 // (her thwarts are at x -2.1, -1.05, 0, 1.05, 2.1, 0.24 wide: everyone keeps between them, nobody walks through one)
@@ -94,6 +95,8 @@ const _c = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
+const _cp = new THREE.Vector3(); // the wanted camera (its own: _shot uses _a.._d as scratch)
+const _cl = new THREE.Vector3();
 
 /** A smooth wander for the waver of a cold arm (-1..1-ish). */
 const wander = (t, s) => 0.55 * Math.sin(t * 1.7 + s) + 0.3 * Math.sin(t * 3.3 + 2 * s) + 0.15 * Math.sin(t * 7.9 + 3 * s);
@@ -230,6 +233,8 @@ export class Level9Flare extends PartBase {
     ui.setHealth(this.health.fraction);
     this._refreshObjectives();
     if (!checkpoint && !carry) ui.showCard({ kicker: CH.kicker, title: PART.title, duration: 4, position: 'lower' });
+    // the opening cards come first (after the chapter card when there is one): the intro's clock starts before 0
+    if (!checkpoint) this._t = -OPENING - (carry ? 0 : 4.2);
   }
 
   // ------------------------------------------------------------------------------------------- set up a beat
@@ -564,6 +569,9 @@ export class Level9Flare extends PartBase {
 
   _updateIntro(dt, prev) {
     const t = this._t;
+    // how they came to be here, in two cards over the still dawn (the boat deck is not in the game)
+    if (crossed(prev, t, -OPENING + 0.2)) this.game.ui.showCard({ title: LINES9.gotAway, duration: 3.0, position: 'center' });
+    if (crossed(prev, t, -2.3)) this.game.ui.showCard({ title: LINES9.firstLight, duration: 2.2, position: 'center' });
     this._place('duckBoat');
     this.hero.setAct?.(0.25 - 0.2 * smoothstep(5, 7, t));
     if (t > 4.5) this.hero.setLookTarget?.(_a.set(this.set.paint.x, this.set.paint.y, this.set.paint.z));
@@ -1421,6 +1429,7 @@ export class Level9Flare extends PartBase {
     const V = this._hoverT;
     this._holdHover(dt, V);
     this.set.heli.aimLight(_a.copy(V.boat));
+    this.set.heli.setLight(0.3); // (dimmed over the boat: from the ice above, its beam would fill the picture)
     this._place('idle');
     const crew = this.crew;
     const CHEST = 1.32; // the harness ring over his feet
@@ -1859,15 +1868,15 @@ export class Level9Flare extends PartBase {
     H.ladder.length = Math.max(0, LADDER9.length * (1 - t / 3));
     H.ladder.sway.set(0, 0, 0);
     H.aimLight(_a.set(H.group.position.x, 0, H.group.position.z));
-    H.setLight(Math.max(0, 1 - t / 2));
+    H.setLight(0.3 * Math.max(0, 1 - t / 2));
     H.group.updateMatrixWorld(true);
     if (this.phase === 'credits') return;
     // Ward sits on the cabin floor by the door; Tom beside him; the crewman with them
     this.pos.copy(_a.set(-0.5, 0, 0.35).applyMatrix4(H.group.matrixWorld));
     this.heading = H.group.rotation.y + Math.PI / 2 + 0.5;
     this._place(null);
-    this.crew.group.position.copy(_a.set(0.9, 0, -0.2).applyMatrix4(H.group.matrixWorld));
-    this.crew.group.rotation.set(0, H.group.rotation.y - Math.PI / 2 - 0.4, 0);
+    this.crew.group.position.copy(_a.set(0.45, 0, 0.72).applyMatrix4(H.group.matrixWorld));
+    this.crew.group.rotation.set(0, H.group.rotation.y - Math.PI / 2 - 0.5, 0);
     this.tom.group.visible = true;
     this.game.audio.setLoopVolume('engine', 0.7, 1);
     if (crossed(prev, t, 4.5)) {
@@ -1991,15 +2000,15 @@ export class Level9Flare extends PartBase {
   _placeCamera(dt) {
     const V = this._view;
     const cam = this.camera;
-    if (!this._shot(_b, _c)) return;
+    if (!this._shot(_cp, _cl)) return;
     if (V.fresh || !(dt > 0)) {
-      V.pos.copy(_b);
-      V.look.copy(_c);
+      V.pos.copy(_cp);
+      V.look.copy(_cl);
       V.fresh = false;
     } else {
       const k = 1 - Math.exp(-V.lambda * dt);
-      V.pos.lerp(_b, k);
-      V.look.lerp(_c, k);
+      V.pos.lerp(_cp, k);
+      V.look.lerp(_cl, k);
     }
     const sea = this.set.getHeightAt(V.pos.x, V.pos.z) + 0.3;
     const ice = this.set.groundAt(V.pos.x, V.pos.z) + 0.25;
@@ -2042,15 +2051,15 @@ export class Level9Flare extends PartBase {
       if (!V.c2) V.fresh = V.c2 = true;
       // the two of them in the boat, from the bow
       this.tom.getBonePosition('head', _b);
-      pos.copy(this.set.boatPoint(_c.set(2.6, 1.0, -0.5), pos));
+      pos.copy(this.set.boatPoint(_c.set(0.55, 1.05, -0.62), pos));
       look.lerpVectors(_a, _b, 0.5);
       V.fov = 48;
       return true;
     }
     if (p === 'rise' || p === 'locker' || p === 'take' || p === 'load' || p === 'drop' || p === 'thud' || (p === 'aim' && this._boat)) {
       if (p === 'load' || p === 'drop') {
-        pos.copy(this._local(-0.42, 1.62, -0.38, pos));
-        look.copy(this._local(0.02, 1.08, 0.35, look));
+        pos.copy(this._local(-0.38, 1.62, 0.95, pos)); // in front, to his right, above: both hands, the pistol, the cartridge apart
+        look.copy(this._local(0.02, 1.1, 0.34, look));
         V.fov = 42;
         V.lambda = 6;
         return true;
@@ -2064,11 +2073,9 @@ export class Level9Flare extends PartBase {
     }
     if (p === 'aim' || p === 'track') return this._aimShot(pos, look);
     if (p === 'flare') {
-      const yaw = (this._fireYaw ?? 0) * D2R;
-      const side = this._left(_b, yaw);
-      // wide and low from the side: Ward at the foot of the frame, the flare climbing away over him
-      pos.copy(this.pos).addScaledVector(side, 8).addScaledVector(this._fwd(_c, yaw), -5);
-      pos.y = this.pos.y + 1.2;
+      // wide from out on the water, low: Ward (and the boat, the ice) at the foot of the frame, the flare climbing
+      // away over them, its red on everything
+      pos.set(Math.min(this.pos.x, S.edgeX) - 9, this.pos.y + 1.1, this.pos.z + 5);
       _c.subVectors(this.set.flare.pos, this.pos);
       const len = Math.min(_c.length(), 14);
       look.copy(this.pos).add(_d.set(0, 1.2, 0)).addScaledVector(_c.normalize(), len * clamp(t / 2.5, 0.2, 0.75));
@@ -2096,26 +2103,27 @@ export class Level9Flare extends PartBase {
     }
     if (p === 'seen') {
       const H = this.set.heli.group.position;
-      // over Ward's shoulder: him large at the edge of the frame, the machine coming in beyond
-      pos.copy(this._local(0.9, 0.5, -2.6, pos));
-      _c.subVectors(H, _a);
-      look.copy(_a).addScaledVector(_c.normalize(), 7);
-      V.fov = 62;
+      // behind Ward on the far side from the machine, a little above: him in the foreground, it coming in beyond him
+      _c.subVectors(H, _a).setY(0).normalize();
+      pos.copy(_a).addScaledVector(_c, -4.5).add(_d.set(0, 1.0, 0)).addScaledVector(_b.set(-_c.z, 0, _c.x), 1.4);
+      look.copy(_a).addScaledVector(_c, 8).add(_d.set(0, 1.5, 0));
+      V.fov = 58;
       V.lambda = 2.5;
       return true;
     }
     if (p === 'tom') {
       const V2 = this._hoverT;
-      if (t < 7.8) {
-        // from the shelf's edge looking down into the boat: the crewman coming down, the two hands
+      if (t < 7.9) {
+        // from the shelf's edge looking down into the boat: the crewman coming down, the two hands, the lift
         pos.set(S.edgeX + 0.6, S.top + 1.9, V2.boat.z + 3.2);
-        look.copy(V2.boat).add(_b.set(0, t < 4.6 ? 2.5 : 1.2, 0));
-        V.fov = 52;
+        look.copy(this.crew.group.position).add(_b.set(0, 1.2, 0));
+        V.fov = 50;
       } else {
-        // low in the boat looking up the wire: the two of them going up into the rotor wash
-        pos.copy(V2.boat).add(_b.set(-1.8, 1.0, 2.2));
-        look.copy(this.crew.group.position).add(_b.set(0, -0.8, 0));
-        V.fov = 60;
+        if (!V.c4) V.fresh = V.c4 = true;
+        // from out on the water, low: the two of them going up the wire into the rotor wash, the boat under them
+        pos.copy(V2.boat).add(_b.set(-5.5, 1.4, 3.5));
+        look.copy(this.crew.group.position).add(_b.set(0, 1.4, 0));
+        V.fov = 55;
       }
       V.lambda = 3;
       return true;
@@ -2164,8 +2172,8 @@ export class Level9Flare extends PartBase {
       } else {
         if (!V.c3) V.fresh = V.c3 = true;
         H.group.updateMatrixWorld(true);
-        pos.set(0.9, 1.45, -0.7).applyMatrix4(H.group.matrixWorld);
-        look.set(-0.8, 0.4, 0.9).applyMatrix4(H.group.matrixWorld);
+        pos.set(1.05, 1.35, -0.72).applyMatrix4(H.group.matrixWorld);
+        look.set(-0.9, 0.45, 0.3).applyMatrix4(H.group.matrixWorld);
         V.fov = 62;
       }
       V.lambda = 3;
@@ -2287,10 +2295,13 @@ export class Level9Flare extends PartBase {
     if (!BEATS9.includes(beat) || this.phase === 'complete' || this.phase === 'dead') return false;
     const fast = (phase) => {
       // run the films on to their end without waiting (no frames drawn)
+      const k = this._timeK;
+      this._timeK = 1;
       for (let i = 0; i < 2400 && this.phase === phase; i++) {
         this.update(1 / 30);
         this.game.input.endFrame?.();
       }
+      this._timeK = k;
     };
     if (beat === 'dawn') this._world('dawn');
     else if (beat === 'locker') {

@@ -124,6 +124,7 @@ export const AMBIENCES = [
   'silence', 'title', 'sea', 'deck', 'seaAfter', 'cabinCalm', 'cabinFlood',
   // the places of the ship (the scene table picks them; scenes.js)
   'cabin', 'corridor', 'lobby', 'lobbyFlood', 'shaft', 'stairHall', 'drowned', 'wireless', 'roof', 'boatDeck', 'openSea',
+  'dawn', 'dawnHush',
 ]; // prettier-ignore
 
 const audioContextClass = () =>
@@ -257,10 +258,12 @@ export class AudioEngine {
     if (!core) return;
     const req = this.music;
     const underscore = req !== null && UNDERSCORE.has(req);
-    if (plan && underscore) {
+    // `hold` (an ending): the score plays on although the level has stopped its music
+    if (plan && (underscore || (plan.hold && req === null))) {
       // whatever track was playing gives way (as playMusic() always made the last track give way)
       if (core.music && !core.music.finished) core.stopMusic({ fade: 2.5 });
-      core.setScore(plan);
+      // `quiet`: something must be found by ear (Part 9's helicopter): thin and low
+      core.setScore(plan, { under: !!plan.quiet });
     } else {
       // no scene (or the level asked for silence, or for another track): the requested track as before
       if (underscore && !core.music) core.playMusic(req, { volume: this._musicVolume, fade: 2 });
