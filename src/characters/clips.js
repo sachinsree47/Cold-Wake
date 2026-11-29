@@ -1891,7 +1891,8 @@ function gripReach(p, t, c) {
 
 // --- the ring: catchHigh, hang, landTuck ----------------------------------------------------------------------------
 
-function hangPose(p, c, k, swing, b) {
+/** kick: 0..1 per leg [left, right] - a leg drawn up, feeling for a footing (hang alternates them; the keys pass none). */
+function hangPose(p, c, k, swing, b, kick = null) {
   const u = c.u;
   const lag = -0.22 * swing;
   p.pelvis(-2 - 0.3 * lag, 0, 0);
@@ -1899,7 +1900,8 @@ function hangPose(p, c, k, swing, b) {
   p.spine(-3 - 0.2 * lag, 0, 0);
   p.look(-10 + 6 * k, 0, 0);
   for (const s of [1, -1]) {
-    p.leg(s, lerp(3, 104, k) + lag + 3 * b * s, lerp(5, 12, k), 5, lerp(6, 118, k) + 0.15 * Math.abs(swing), lerp(30, 16, k));
+    const kk = kick ? kick[s > 0 ? 0 : 1] * (1 - k) : 0;
+    p.leg(s, lerp(3, 104, k) + lag + 3 * b * s + 16 * kk, lerp(5, 12, k), 5, lerp(6, 118, k) + 0.15 * Math.abs(swing) + 34 * kk, lerp(30, 16, k) - 12 * kk);
     p.clav(s, 26, 2);
   }
   // the shoulders an arm's length under the hands
@@ -1910,9 +1912,15 @@ function hangPose(p, c, k, swing, b) {
   if (swing) swingAbout(p, _qb.setFromAxisAngle(X_AXIS, -swing * D), 0, 0, 0);
 }
 
+const _hk = [0, 0];
 function hang(p, t, c) {
   const b = Math.sin((TAU * t) / 2.7 + c.phase * TAU);
-  hangPose(p, c, c.act || 0, c.aimPitch || 0, b);
+  // the legs are not dead weight: one and then the other draws up, feeling for a footing (twice a loop; both straight
+  // at t = 0, where catchHigh hands over)
+  const a = (2 * TAU * t) / 2.7 + c.phase * TAU;
+  _hk[0] = (0.5 - 0.5 * Math.cos(a)) * Math.max(0, Math.sin(a * 0.5)) ** 0.5;
+  _hk[1] = (0.5 - 0.5 * Math.cos(a)) * Math.max(0, -Math.sin(a * 0.5)) ** 0.5;
+  hangPose(p, c, c.act || 0, c.aimPitch || 0, b, _hk);
   p.mouth = 0.4;
 }
 
@@ -2983,11 +2991,22 @@ function climbHands(p, c, t, fwd = 0) {
     palmAt(p, s, (s * H[0] - _cg.x) * u, (H[1] - _cg.y) * u, (H[2] + fwd - _cg.z) * u, -s * 0.15, 0, 1, 0, -1, 0, pole3(_P1, s * 0.7, -0.3, -0.6));
   }
 }
+/**
+ * The feet on the wall ladder's rungs (hatch frame: rung tops at CLIMB.path[0] y + k x LADDER_CLIMB rung 0.3, the rungs'
+ * plane LADDER.z beyond the start), planted in the hatch frame whatever the group does: yL / yR are rung tops (hatch y).
+ */
+function climbFeet(p, c, t, yL, yR) {
+  const u = c.u;
+  climbOutOrigin(t, _cg);
+  const z = CLIMB.path[0][3] + LADDER.z - 0.14;
+  for (const s of [1, -1]) p.foot(s, (s * 0.13 - _cg.x) * u, ((s > 0 ? yL : yR) + A + 0.01 - _cg.y) * u, (z - _cg.z) * u, 0, s * 12, pole3(_P2, s * 0.75, 0.1, 0.65));
+}
+const RUNG0 = CLIMB.path[0][2]; // the rung under the right foot at the start (-1.55)
 function kClimb0(p, t, c) {
-  // at the top of the ladder, the head out through the hatch, the palms on the roof
+  // at the top of the ladder, the head out through the hatch, the palms on the roof, the feet on two rungs
   p.hips(0, 0.15 + p.rig.hipsY - 0.2, -0.01);
   p.pelvis(6, 0, 0);
-  for (const s of [1, -1]) p.foot(s, s * 0.13, (s > 0 ? 0.3 : 0) + A + 0.01, 0.16, 0, s * 12, pole3(_P2, s * 0.75, 0.1, 0.65));
+  climbFeet(p, c, t, RUNG0 + 0.3, RUNG0);
   p.spine(8, 0, 0);
   p.look(-18, 0, 0);
   for (const s of [1, -1]) p.clav(s, 14, 6);
@@ -2995,12 +3014,27 @@ function kClimb0(p, t, c) {
   p.grip(0, 0.2);
   p.mouth = 0.4;
 }
+function kClimb0a(p, t, c) {
+  // the push begins: the left foot up a rung, the right one still pushing from below
+  kClimb0(p, t, c);
+  p.hips(0, 0.15 + p.rig.hipsY - 0.17, -0.03);
+  climbFeet(p, c, t, RUNG0 + 0.6, RUNG0);
+  p.mouth = 0.9;
+}
+function kClimb0b(p, t, c) {
+  // the right foot comes up beside the left, the arms straightening
+  kClimb0(p, t, c);
+  p.hips(0, 0.15 + p.rig.hipsY - 0.12, -0.05);
+  p.pelvis(12, 0, 0);
+  climbFeet(p, c, t, RUNG0 + 0.6, RUNG0 + 0.6);
+  for (const s of [1, -1]) p.clav(s, 4, 5);
+  p.mouth = 1.2;
+}
 function kClimb1(p, t, c) {
-  // pressed up on locked arms, the hips at the rim, the legs hanging in the hatch
+  // pressed up on locked arms, the hips at the rim, the feet still driving on the top rungs (the left one higher)
   p.hips(0, p.rig.hipsY - 0.03, -0.1);
   p.pelvis(22, 0, 0);
-  p.leg(1, 14, 6, 5, 34, 40);
-  p.leg(-1, 4, 6, 5, 18, 40);
+  climbFeet(p, c, t, RUNG0 + 0.9, RUNG0 + 0.6);
   p.spine(12, 0, 0);
   p.look(-30, 0, 0);
   for (const s of [1, -1]) p.clav(s, -4, 4);
@@ -3017,7 +3051,9 @@ function kClimb2(p, t, c) {
   p.spine(14, 0, 0);
   p.look(-44, 0, 0);
   p.foot(-1, -0.13 * u, (0.12 - _cg.y) * u, (0.02 - _cg.z) * u, -10, 0, pole3(_P1, 0, -0.6, 1));
-  p.leg(1, 30, 10, 4, 70, 40);
+  // the left foot gives the last push from the top rung
+  const z = CLIMB.path[0][3] + LADDER.z - 0.14;
+  p.foot(1, 0.13 * u, (RUNG0 + 1.2 + A + 0.01 - _cg.y) * u, (z - _cg.z) * u, 30, 12, pole3(_P2, 0.75, 0.1, 0.65));
   for (const s of [1, -1]) p.clav(s, 8, 10);
   climbHands(p, c, t, 0.45);
   p.grip(0, 0.2);
@@ -3060,6 +3096,8 @@ function kClimb5(p, t, c) {
 }
 const CLIMB_KEYS = [
   [0, kClimb0],
+  [0.18, kClimb0a],
+  [0.32, kClimb0b],
   [0.45, kClimb1],
   [0.85, kClimb2],
   [1.12, kClimb3],
@@ -5046,7 +5084,8 @@ function ladderClimb(p, t, c, dir) {
   const swL = lcLimb(q, 'footL', _lc)[1];
   const swR = lcLimb(q, 'footR', _lc)[1];
   const shift = 0.035 * (swL - swR); // the left foot swinging: the weight on the right (-X)
-  p.hips(-shift * u, 0.15 * u + p.rig.hipsY - 0.2 - 0.03 * k, Z - 0.31 + 0.06 * k);
+  // (taller on the ladder than the `ladder` hold: the legs only a little bent, the hips in toward the rungs)
+  p.hips(-shift * u, 0.15 * u + p.rig.hipsY - 0.1 - 0.03 * k, Z - 0.27 + 0.05 * k);
   p.pelvis(5 + 5 * k, 3 * (swL - swR), -6 * (swL - swR));
   p.spine(5 + 6 * k, -4 * (swL - swR), 0);
   for (const s of [1, -1]) {

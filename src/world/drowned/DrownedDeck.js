@@ -234,8 +234,8 @@ export class DrownedDeck {
     const sparks = (x, y, z, n) => this.cableObj.spark(x, y, z, n);
     const doorSeg = { ax: 0, az: 0, bx: 0, bz: 0, half: 0.05 };
     fl.segments.push(doorSeg);
-    const wtd = (this.wtDoorObj = new WTDoor(this.group, { paint: mats.set.paint, brass: mats.set.brass, water, spray: this.spray, sparks, segment: doorSeg, foamTex: this._jetTex }));
-    const pump = (this.pumpObj = new Pump(this.group, { paint: mats.set.paint, water, bubbles: (x, y, z, n) => this._bubbles.emit(x, y, z, n), foamTex2: this._drawTex }));
+    const wtd = (this.wtDoorObj = new WTDoor(this.group, { paint: mats.set.paint, brass: mats.set.brass, atlas: mats.set.atlas, water, spray: this.spray, sparks, segment: doorSeg, foamTex: this._jetTex }));
+    const pump = (this.pumpObj = new Pump(this.group, { paint: mats.set.paint, brass: mats.set.brass, atlas: mats.set.atlas, water, bubbles: (x, y, z, n) => this._bubbles.emit(x, y, z, n), foamTex2: this._drawTex }));
     const jb = (this.junctionObj = new Junction(this.group, { water, sparks }));
     const lay = (this.laylightObj = new Laylight(this.group, { paint: mats.set.paint, water, spray: this.spray, boat, onBreak: () => this._openWell() }));
     this.fuses = fuses;

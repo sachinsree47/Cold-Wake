@@ -43,7 +43,7 @@ export const BEATS9 = [
 export const CHECKPOINTS9 = ['climb', 'shelf'];
 
 /** Phases. PLAYING: the clock runs, the cold drains, Ward can be hurt. */
-export const PHASES9 = ['intro', 'locker', 'take', 'load', 'drop', 'aim', 'flare', 'thud', 'step', 'climb', 'over', 'track', 'missed', 'seen', 'tom', 'move', 'catch', 'caught', 'ladder', 'reach', 'clasp', 'lifted', 'credits', 'complete', 'dead'];
+export const PHASES9 = ['intro', 'rise', 'locker', 'take', 'load', 'drop', 'aim', 'flare', 'thud', 'step', 'climb', 'over', 'track', 'missed', 'seen', 'tom', 'move', 'catch', 'caught', 'ladder', 'reach', 'clasp', 'lifted', 'credits', 'complete', 'dead'];
 
 /**
  * The cold: a night in an open boat. It starts at `start` and drains over `seconds` for a full meter while the player

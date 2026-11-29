@@ -1428,9 +1428,11 @@ export class Level6Wireless extends PartBase {
     // cut: the room, from below: down the rungs
     this._toRoom();
     this._setShots(CLIMB_SHOTS);
+    this._updateCamera(0, this.room, this.cam); // (the cut lands on this frame: no frame of the room from the roof's lens)
     r.y = LADDER.top;
     r.x = LADDER.x;
     r.z = LADDER.z;
+    this.hero.group.position.set(r.x, r.y, r.z);
     hero.setSpeed(1);
     hero.play(this._clip(hero, 'ladder', 'idle'), { fade: 0.15 });
     hero.setAct(0);

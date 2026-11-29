@@ -7,6 +7,8 @@
 //     energy  0..1 where the state sits; the level's own setMusicIntensity is mixed in (a nudge, see resolveScene)
 //     cue     the stinger played on ENTERING this beat or phase: done near scare end death, or null for none.
 //             A beat change with no cue named plays 'done' (a beat moves on when a step has been done).
+//     quiet   true: the score keeps thin and low (something must be found by ear: Part 9's helicopter)
+//     hold    true: the score goes on playing even when the level has stopped its music (an ending, credits)
 //   key       semitones from D for the part (each part has its own key, so the score does not sit in one for the game)
 //
 // A phase entry overrides the beat's; the beat's overrides the part's base. COMMON_PHASES apply to every part
@@ -174,25 +176,36 @@ export const SCENES = {
     },
   },
 
-  // Part 7, the last boat (being rebuilt): the boat deck in its last minutes.
+  // Part 7, the last boat: out of a shut door into the night, up the sloping deck, Pell, out along the davit's arm
+  // over the sea, and away in the last lifeboat as the ship goes down (the end of Chapter 4).
   7: {
     key: 0,
     base: { state: 'clock', place: 'boatDeck', energy: 0.6 },
     beats: {
-      deck: { state: 'creep', energy: 0.4 },
-      crowd: { state: 'clock', energy: 0.55 },
-      rope: { state: 'effort', energy: 0.65 },
-      pell: { state: 'dread', energy: 0.35 },
-      tom: { state: 'release', energy: 0.35 },
-      door: { state: 'effort', energy: 0.65, cue: 'scare' },
-      hold: { state: 'peak', energy: 0.95 },
-      run: { state: 'peak', energy: 1 },
-      rail: { state: 'clock', energy: 0.7 },
+      start: { state: 'dread', place: 'corridor', energy: 0.25 },
+      deck: { state: 'clock', place: 'boatDeck', energy: 0.6 },
+      pell: { state: 'creep', place: 'boatDeck', energy: 0.35 },
+      davit: { state: 'effort', place: 'roof', energy: 0.65 },
+      board: { state: 'release', place: 'boatDeck', energy: 0.45 },
     },
-    phases: { away: { state: 'wonder', energy: 0.3, cue: null }, end: { state: 'release', energy: 0.3, cue: null } },
+    phases: {
+      start: { state: 'dread', energy: 0.2, cue: null },
+      opening: { state: 'creep', place: 'boatDeck', energy: 0.35, cue: null }, // the door opens on the night
+      scene: { state: 'creep', energy: 0.3, cue: null }, // (a film scene: the argument)
+      climbArm: { state: 'effort', place: 'roof', energy: 0.6, cue: null },
+      arm: { state: 'clock', place: 'roof', energy: 0.7, cue: null }, // balancing over the sea
+      hang: { state: 'peak', place: 'roof', energy: 0.9, cue: 'scare' },
+      knock: { state: 'effort', place: 'roof', energy: 0.85, cue: null },
+      freed: { state: 'release', place: 'roof', energy: 0.45, cue: 'done' },
+      hold: { state: 'peak', energy: 0.9, cue: null },
+      drop: { state: 'peak', energy: 1, cue: 'scare' },
+      board: { state: 'release', place: 'boatDeck', energy: 0.4, cue: 'done' },
+      leaving: { state: 'wonder', place: 'openSea', energy: 0.4, cue: null }, // pulling clear as she goes down
+      complete: { state: 'wonder', place: 'openSea', energy: 0.35, cue: null },
+    },
   },
 
-  // Part 8, cold water (being rebuilt): the stern, the jump, the swim.
+  // Part 8 is out of the story (no level plays it); the entry stays only so an old context still resolves.
   8: {
     key: -2,
     base: { state: 'effort', place: 'openSea', energy: 0.6 },
@@ -207,12 +220,54 @@ export const SCENES = {
     phases: { rest: { state: 'wonder', energy: 0.3, cue: null }, swim: { cue: null }, haul: { state: 'effort', energy: 0.7, cue: null } },
   },
 
-  // Part 9, the flare (not built yet): the open sea and the dawn.
+  // Part 9, the flare: dawn, the lifeboat against the iceberg, two flares, a helicopter, the ladder, lifted clear.
+  // The helicopter is the level's own 'engine' loop, louder the more squarely Ward faces it: wherever the player
+  // must find it by ear the score is `quiet` (thin and low) and the bed is the hushed dawn. The ending `hold`s:
+  // the score plays release and wonder over the credits although the level stops its music there.
   9: {
-    key: 0,
-    base: { state: 'wonder', place: 'openSea', energy: 0.4 },
-    beats: {},
-    phases: {},
+    key: 3,
+    base: { state: 'creep', place: 'dawn', energy: 0.35 },
+    beats: {
+      dawn: { state: 'dread', energy: 0.2 }, // the red paint on the ice
+      locker: { state: 'creep', energy: 0.35 },
+      load1: { state: 'effort', energy: 0.45 },
+      fire1: { state: 'effort', energy: 0.55 },
+      thud: { state: 'dread', place: 'dawnHush', energy: 0.2, quiet: true, cue: null }, // engines behind the ice
+      climb: { state: 'effort', energy: 0.65 },
+      load2: { state: 'effort', energy: 0.6 },
+      fire2: { state: 'clock', energy: 0.75 },
+      seen: { state: 'release', energy: 0.5 },
+      tom: { state: 'release', energy: 0.45, cue: null },
+      ladder: { state: 'effort', energy: 0.7 },
+      hand: { state: 'peak', energy: 0.85, cue: null },
+      lifted: { state: 'release', energy: 0.5 },
+    },
+    phases: {
+      intro: { state: 'dread', energy: 0.15, cue: null },
+      locker: { state: 'creep', energy: 0.35, cue: null },
+      take: { state: 'creep', energy: 0.4, cue: null },
+      load: { state: 'effort', energy: 0.45, cue: null },
+      drop: { cue: 'near' }, // the cartridge slips from numb fingers
+      aim: { state: 'clock', energy: 0.6, cue: null },
+      flare: { state: 'effort', energy: 0.6, cue: null },
+      thud: { state: 'dread', place: 'dawnHush', energy: 0.2, quiet: true, cue: null },
+      step: { state: 'effort', energy: 0.6, cue: null },
+      climb: { state: 'effort', energy: 0.65, cue: null },
+      over: { state: 'release', energy: 0.4, cue: 'done' },
+      track: { state: 'dread', place: 'dawnHush', energy: 0.15, quiet: true, cue: null }, // finding it by ear
+      missed: { state: 'creep', place: 'dawnHush', energy: 0.4, quiet: true, cue: null },
+      seen: { state: 'release', energy: 0.5, cue: 'done' },
+      tom: { state: 'release', energy: 0.45, cue: null },
+      move: { state: 'effort', energy: 0.6, cue: null },
+      catch: { state: 'peak', energy: 0.8, cue: null },
+      caught: { state: 'release', energy: 0.45, cue: 'done' },
+      ladder: { state: 'effort', energy: 0.7, cue: null },
+      reach: { state: 'peak', energy: 0.85, cue: null },
+      clasp: { state: 'release', energy: 0.5, cue: 'done' },
+      lifted: { state: 'release', energy: 0.55, hold: true, cue: null },
+      credits: { state: 'wonder', energy: 0.45, hold: true, cue: null },
+      complete: { state: 'wonder', energy: 0.4, hold: true, cue: null },
+    },
   },
 };
 
@@ -276,6 +331,8 @@ export function resolveScene(ctx, intensity = 0.5) {
     energy,
     key: P.key || 0,
     cue: ph && 'cue' in ph ? ph.cue : b && 'cue' in b ? b.cue : undefined,
+    quiet: !!(ph && 'quiet' in ph ? ph.quiet : b?.quiet),
+    hold: !!(ph && 'hold' in ph ? ph.hold : b?.hold),
     beatCue: b && 'cue' in b ? b.cue : undefined,
     phaseCue: ph && 'cue' in ph ? ph.cue : undefined,
     known: { part: true, beat: !!b, phase: !!ph },

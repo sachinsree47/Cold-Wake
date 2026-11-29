@@ -372,6 +372,8 @@ export class Level7Boat extends PartBase {
     this._boardSink = null;
     this._climbArm = null;
     this._lowerRate = null;
+    this._lowerLin = null;
+    this._boatCam = null;
     this._endShots(0);
     this._forget();
     this._hush();
@@ -661,7 +663,8 @@ export class Level7Boat extends PartBase {
     this.set.update(dt, this._clock);
     this._updateCrewRun(dt);
     this.glow.position.copy(this._rig.on ? _v.set(this._rig.x - 0.6, this._rig.y + 2.0, this._rig.z - 0.8) : _v.set(this.player.position.x + 1.4, 2.4, this.player.position.z + 1.3));
-    this._updateCamera(dt, this.room, this.cam);
+    if (this._boatCam) this._placeBoatCamera();
+    else this._updateCamera(dt, this.room, this.cam);
     this.sea.update(dt, this.camera);
     if (this._handOn) this._updateCursor();
   }
@@ -1172,11 +1175,19 @@ export class Level7Boat extends PartBase {
       const it = ch.items[k];
       if (it.state !== 'slide' || Math.hypot(it.vx, it.vz) < 0.6) continue;
       if (Math.hypot(it.x - c.position.x, it.z - c.position.z) > it.r * 0.8 + 0.25) continue;
-      this._tomDuckT = this._clock + 1.2;
+      this._tomDuckT = this._clock + 1.4;
       ch.bump(k, -0.5 * it.vx, (it.z > c.position.z ? 1 : -1) * 0.9);
+      // he stops, flinches and sidesteps out of its way (the level holds him for it), then follows on
+      const away = it.z > c.position.z ? -1 : 1;
+      c.hold(null);
       this.tom.playOnce?.('flinch', { fade: 0.08, hold: false });
       this.tom.setExpression?.('fear', 0.9);
-      this._after(1.0, () => this.tom.setExpression?.('fear', 0.4));
+      this._tomStep = { t: 0, z0: c.position.z, z1: clamp(c.position.z + away * 0.45, -HZ + 0.3, HZ - 0.3) };
+      this._after(0.9, () => {
+        this._tomStep = null;
+        if (!this._disposed && this._tomOn === 'stand' && this.beat === 'deck') this.companion.follow(this.player, { distance: 1.0 });
+        this.tom.setExpression?.('fear', 0.4);
+      });
       this.game.audio.play('impact', { intensity: 0.3, pitch: 1.5 });
       return;
     }
@@ -1980,7 +1991,7 @@ export class Level7Boat extends PartBase {
     this.hero.playOnce('jump', { fade: 0.1 });
     this.hero.setSpeed(0.56 / 0.62);
     this.hero.setExpression?.('effort', 0.8);
-    this._boardJump = { t: 0, x0: p.x, z0: p.z, local: new THREE.Vector3(-0.85, 0.18, 0.05) };
+    this._boardJump = { t: 0, x0: p.x, z0: p.z, local: new THREE.Vector3(-0.72, 0.17, -0.38) }; // (on her bottom boards between two thwarts, beside the boy)
     this.game.audio.play('stepDry', { volume: 0.8, pitch: 0.7 });
   }
 
@@ -2023,7 +2034,8 @@ export class Level7Boat extends PartBase {
     r.x = _a.x;
     r.y = _a.y;
     r.z = _a.z;
-    this._hullToRoom(_b.set(this._heroIn.local.x - 1, this._heroIn.local.y, this._heroIn.local.z), _w);
+    // (turned to the boy on the thwart amidships)
+    this._hullToRoom(_b.set(this._heroIn.local.x + (this._heroIn.local.x < 0 ? 1 : -1), this._heroIn.local.y, this._heroIn.local.z), _w);
     r.heading = Math.atan2(_w.x - _a.x, _w.z - _a.z);
     r.roll = 0;
     r.pitch = 0;
@@ -2040,17 +2052,31 @@ export class Level7Boat extends PartBase {
     if (!this._still('board')) return;
     pell.setLookTarget(this.hero.getBonePosition('head', _v).clone());
     this._line(LINES7.pellLast, 3.2, PELL, pell, 'relief', 0.6);
+    // from in the boat, looking up at him at the after davit's fall
+    this._boatCamera(new THREE.Vector3(1.9, 1.05, 0.35), () => _w.set(BOATL.aft + 0.2, 1.5, DAVIT.z - 0.3));
     await this._wait(3.5);
     if (!this._still('board')) return;
     pell.setLookTarget(null);
+    // lowered away: the falls running, the two men paying out and growing smaller above, the side sliding up past
     this._line(LINES7.lowerAway, 1.8, OFFICER, this.officer, 'effort');
-    this._lowerTo = this._lowerMax();
-    this._lowerRate = 0.35;
-    this._setShots(SHOTS.lowering);
-    await this._wait(6.5);
+    pell.play('gripHandle', { fade: 0.3 });
+    this._lowerLin = { t: 0, T: 7.5, from: this._lower, to: this._lowerMax() };
+    await this._wait(4.0);
     if (!this._still('board')) return;
+    // the two of them, side by side in her, faces up at the ship going past
+    this.tom.setExpression?.('fear', 0.8);
+    this.hero.setExpression?.('fear', 0.5);
+    this._boatCamera(new THREE.Vector3(-1.9, 1.15, 0.55), () => this._hullToRoom(_b.set(0.4, 0.75, -0.45), _w));
+    await this._wait(3.7);
+    if (!this._still('board')) return;
+    // her keel meets the sea: a splash along her length; the falls cast off
+    this._splashBoat();
+    this.game.audio.play('splash', { intensity: 1 });
     this._line(LINES7.castOff, 2.0, null, this.hero, 'effort', 0.8);
     this._castOff();
+    await this._wait(1.2);
+    if (!this._still('board')) return;
+    this._boatCam = null;
     this._setShots(SHOTS.pullAway);
     this._boardSink = { t: 0, wl0: this.wl, trim0: this.trimDeg }; // the bow goes under as they pull away
     await this._wait(3.0);
@@ -2065,6 +2091,46 @@ export class Level7Boat extends PartBase {
     await this._wait(2.6);
     if (!this._still('board')) return;
     this._complete();
+  }
+
+  /** A camera carried in the boat: at a point of her hull frame, looking at a room-local point given each frame. */
+  _boatCamera(local, look) {
+    this._endShots(0);
+    this.cam.enabled = false;
+    this._boatCam = { local: local.clone(), look };
+  }
+
+  _placeBoatCamera() {
+    const B = this._boatCam;
+    const cam = this.camera;
+    this.set.boat.hull.updateWorldMatrix(true, false);
+    cam.position.copy(B.local);
+    this.set.boat.hull.localToWorld(cam.position);
+    const t = B.look();
+    this.room.localToWorld(_a.copy(t));
+    cam.up.set(0, 1, 0);
+    cam.lookAt(_a);
+    cam.updateMatrixWorld();
+  }
+
+  /** Her keel meeting the sea: white water thrown out along both sides of her. */
+  _splashBoat() {
+    const W = this.set.water;
+    for (let i = 0; i < 140; i++) {
+      const x = (Math.random() * 2 - 1) * 3.8;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      this._hullToRoom(_b.set(x, 0.05, side * (0.9 + Math.random() * 0.3)), _a);
+      W._emit({
+        position: [_a.x, _a.y, _a.z],
+        velocity: [(Math.random() - 0.5) * 1.2, 1.2 + Math.random() * 2.6, side * (0.6 + Math.random() * 1.8)],
+        life: 0.7 + Math.random() * 0.8,
+        size: [0.12 + Math.random() * 0.15, 0.5 + Math.random() * 0.6],
+        color: 0xdfe8ee,
+        alpha: 0.5 + Math.random() * 0.3,
+        gravity: -9,
+        drag: 0.5,
+      });
+    }
   }
 
   /** The man off the after deck is in the boat by now, standing in her by where the boy will come down, to take him. */
@@ -2964,7 +3030,13 @@ export class Level7Boat extends PartBase {
       this._tilt = ease(this._tilt, this._tiltTo, this._tiltRate || 3);
       boat.setTilt(this._tilt);
     }
-    if (this._lower !== this._lowerTo) {
+    if (this._lowerLin && !this._boatFree) {
+      // lowered away at the pace of two men paying out: steady, easing in and out
+      const L = this._lowerLin;
+      if (dt > 0) L.t += dt;
+      this._lower = this._lowerTo = lerp(L.from, L.to, smoothstep(0, L.T, L.t));
+      boat.setLower(this._lower);
+    } else if (this._lower !== this._lowerTo) {
       this._lower = ease(this._lower, this._lowerTo, this._lowerRate || 0.9);
       boat.setLower(this._lower);
     }
@@ -3016,6 +3088,11 @@ export class Level7Boat extends PartBase {
     const c = this.companion;
     const tom = this.tom;
     if (this._climb) this._climbStep(dt);
+    if (this._tomStep && dt > 0) {
+      const s = this._tomStep;
+      s.t += dt;
+      c.position.z = lerp(s.z0, s.z1, smoothstep(0, 0.35, s.t));
+    }
     if (this._slide) this._slideStep(dt);
     if (this._tomOn === 'stand') {
       const p = this.player.position;

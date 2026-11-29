@@ -10,6 +10,7 @@ import { Level5State } from './states/Level5State.js';
 import { Level6State } from './states/Level6State.js';
 import { Level7State } from './states/Level7State.js';
 import { Level8State } from './states/Level8State.js';
+import { Level9State } from './states/Level9State.js';
 
 const game = new Game({
   canvas: document.getElementById('game-canvas'),
@@ -26,6 +27,7 @@ game.registerState('level5', Level5State);
 game.registerState('level6', Level6State);
 game.registerState('level7', Level7State);
 game.registerState('level8', Level8State);
+game.registerState('level9', Level9State);
 
 // Exposed for the automated tests (tools/e2e.mjs) and for poking around in the console.
 window.__game = game;

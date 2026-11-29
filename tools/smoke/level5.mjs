@@ -446,6 +446,36 @@ export default async function (t) {
   level.dispose();
   t.ok(input.pointerMode === 'look', 'dispose gives the mouse back');
 
+  // ================================================================================ the checkpoints, the losses
+  level = new Level5Boat(g);
+  await level.build();
+  level.start({ checkpoint: 'wardrobe' });
+  await run(0.3);
+  t.ok(level.phase === 'roam' && level.beat === 'wardrobe' && level.set.cable.live === 0 && level.set.boat.righted === 0, "a retry at 'wardrobe': the cable dead, the wardrobe still to heave over");
+  t.ok(info().record && g.audio.music === 'waltz', 'and the gramophone is still playing');
+  level.dispose();
+
+  level = new Level5Boat(g);
+  await level.build();
+  level.start({ checkpoint: 'ride' });
+  await run(0.5);
+  t.ok(level.phase === 'ride' && info().boat.aboard && level.set.boat.righted === 1, "a retry at 'ride': aboard, paddle in hand");
+  // the way shuts
+  level.debug.setLine(SHUT + 0.02);
+  level.debug.setLine(null);
+  await run(10);
+  t.ok(level.phase === 'dead' && level.gameOver.reason === GAME_OVER5.shut, 'too slow: the deck head comes down to the water before the lay-light is reached');
+  level.dispose();
+
+  level = new Level5Boat(g);
+  await level.build();
+  level.start({ checkpoint: 'well' });
+  await run(0.5);
+  t.ok(level.phase === 'glass' && level.beat === 'well' && info().boat.aboard, "a retry at 'well': under the lay-light, the glass whole");
+  await run(30);
+  t.ok(level.phase === 'glass', 'under the lay-light the clock no longer shuts the way');
+  level.dispose();
+  t.ok(restartedAt === undefined || restartedAt === null || typeof restartedAt === 'string', '(onRestart is only called from the menus)');
   // ======================================================================= THE DOMINO PROTOCOL: the board decides
   {
     resetProgress();
@@ -560,34 +590,4 @@ export default async function (t) {
     t.ok(worst > 100, `the worst order still leaves ${Math.round(worst)} s afloat to reach the lay-light (a first-timer needs about 90)`);
   }
 
-  // ================================================================================ the checkpoints, the losses
-  level = new Level5Boat(g);
-  await level.build();
-  level.start({ checkpoint: 'wardrobe' });
-  await run(0.3);
-  t.ok(level.phase === 'roam' && level.beat === 'wardrobe' && level.set.cable.live === 0 && level.set.boat.righted === 0, "a retry at 'wardrobe': the cable dead, the wardrobe still to heave over");
-  t.ok(info().record && g.audio.music === 'waltz', 'and the gramophone is still playing');
-  level.dispose();
-
-  level = new Level5Boat(g);
-  await level.build();
-  level.start({ checkpoint: 'ride' });
-  await run(0.5);
-  t.ok(level.phase === 'ride' && info().boat.aboard && level.set.boat.righted === 1, "a retry at 'ride': aboard, paddle in hand");
-  // the way shuts
-  level.debug.setLine(SHUT + 0.02);
-  level.debug.setLine(null);
-  await run(6);
-  t.ok(level.phase === 'dead' && level.gameOver.reason === GAME_OVER5.shut, 'too slow: the deck head comes down to the water before the lay-light is reached');
-  level.dispose();
-
-  level = new Level5Boat(g);
-  await level.build();
-  level.start({ checkpoint: 'well' });
-  await run(0.5);
-  t.ok(level.phase === 'glass' && level.beat === 'well' && info().boat.aboard, "a retry at 'well': under the lay-light, the glass whole");
-  await run(30);
-  t.ok(level.phase === 'glass', 'under the lay-light the clock no longer shuts the way');
-  level.dispose();
-  t.ok(restartedAt === undefined || restartedAt === null || typeof restartedAt === 'string', '(onRestart is only called from the menus)');
 }

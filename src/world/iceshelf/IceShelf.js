@@ -43,6 +43,9 @@ import { FoamField } from '../opensea/FoamField.js';
 import { Spray } from '../opensea/Spray.js';
 import { Lifeboat, OarSet, sheer, boatHalf } from '../opensea/Boats.js';
 import { OpenSeaMaterials } from '../opensea/materials.js';
+import { LIFEBOAT } from '../opensea/layout.js';
+
+const LIFEBOAT_L = LIFEBOAT.length;
 import { Helicopter } from './Helicopter.js';
 import { Parrot } from '../props/Parrot.js';
 import { FlarePistol, Cartridge, Flare } from './props.js';
@@ -407,6 +410,7 @@ export class IceShelf {
     boat.mesh.receiveShadow = true;
     this.group.add(boat.object, boat.rope.mesh);
     this.floater = boat;
+    this.dryMask = this._buildDryMask(boat);
     this.floor = 0.19 - boat.draft; // the top of her bottom boards, in her frame
     // the locker: a box on the bottom boards against the stern sheets, its lid hinged at its aft edge
     const locker = new THREE.Group();
@@ -492,6 +496,36 @@ export class IceShelf {
     }
   }
 
+  /**
+   * The sea is one plane: inside an open boat floating at her draft it would show over her bottom boards. A cap the
+   * shape of her inside at a little over the waterline writes depth only, after everything solid is drawn and before
+   * the sea (the ocean is drawn last of the solid things here: renderOrder 1), so the sea never shows inside her while
+   * her boards, her people and the things in her (drawn before it) do.
+   */
+  _buildDryMask(boat) {
+    const pts = [];
+    const N = 24;
+    const y = 0.06; // her frame (the waterline is 0)
+    const h = y + boat.draft; // height over the keel
+    for (let i = 0; i <= N; i++) {
+      const x = -LIFEBOAT_L / 2 + (LIFEBOAT_L * i) / N;
+      pts.push(new THREE.Vector2(x * 0.995, Math.max(0, boatHalf(x, h) - 0.03)));
+    }
+    for (let i = N; i >= 0; i--) {
+      const x = -LIFEBOAT_L / 2 + (LIFEBOAT_L * i) / N;
+      pts.push(new THREE.Vector2(x * 0.995, -Math.max(0, boatHalf(x, h) - 0.03)));
+    }
+    const geo = new THREE.ShapeGeometry(new THREE.Shape(pts));
+    geo.rotateX(Math.PI / 2); // (x, y) of the shape -> (x, z) of her frame
+    const mask = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
+    mask.name = 'iceshelf:dryMask';
+    mask.position.y = y;
+    mask.renderOrder = 0.5;
+    boat.object.add(mask);
+    this.sea.ocean.mesh.renderOrder = 1;
+    return mask;
+  }
+
   /** A point in the boat's frame, in the world now. */
   boatPoint(local, out = new THREE.Vector3()) {
     return out.copy(local).applyMatrix4(this.floater.object.matrixWorld);
@@ -560,8 +594,7 @@ export class IceShelf {
     this.sea.update(dt, camera);
     this.berg.update(dt);
     this.floater.update(dt, this);
-    // (lifted to ride on the sea rather than in it: the sea plane would otherwise show through her bottom boards)
-    this.floater.object.position.y += 0.26;
+    // (she sits at her own draft: the dry mask inside her keeps the sea plane out of her, see _buildDryMask)
     this.floater.object.updateMatrixWorld(true);
     this.boat.locker.front.getWorldPosition(this.boat.locker.edge);
     this.parrot?.update(dt, time);
@@ -593,6 +626,8 @@ export class IceShelf {
     for (const c of this._chunks) c.geometry.dispose();
     this.shelf.geometry.dispose();
     this.face.geometry.dispose();
+    this.dryMask.geometry.dispose();
+    this.dryMask.material.dispose();
     this.paint.mesh.geometry.dispose();
     this.paint.mesh.material.map?.dispose();
     this.paint.mesh.material.dispose();

@@ -151,7 +151,7 @@ export class WTDoor {
     // the leaf, in the hinge frame: shut it runs along -Z from the hinge, its thickness aft (-X)
     const b = new GeoBatch();
     const { w, h, t } = WT;
-    b.box('paint', -t, 0, -w, 0, h, -0.02, { uv: 0.6, tint: 0x8a8676 });
+    b.box('paint', -t, 0, -w, 0, h, -0.02, { uv: 0.6, tint: 0x6e6c60 });
     // the aft face: angle-bar stiffeners, the dog handles round the edge, the hinge knuckles and arms, a stencil
     for (const y of [0.42, 1.0, 1.58]) b.box('paint', -t - 0.05, y - 0.03, -w + 0.08, -t, y + 0.03, -0.1, { uv: 0.3, tint: 0x7a786a });
     for (const z of [-w + 0.15, -0.25]) b.box('paint', -t - 0.05, 0.1, z - 0.03, -t, h - 0.1, z + 0.03, { uv: 0.3, tint: 0x7a786a });
@@ -169,7 +169,7 @@ export class WTDoor {
     this.leaf = new THREE.Group();
     this.leaf.name = 'WTDoor:leaf';
     this.group.add(this.leaf);
-    this.meshes = b.build((k) => (k === 'brass' ? opts.brass : opts.paint), this.leaf, 'wtDoor');
+    this.meshes = b.build((k) => opts[k] || opts.paint, this.leaf, 'wtDoor');
     // the magnet box's armature (a hinged keeper under the box that drops when the coil lets go)
     this.keeperMat = new THREE.MeshPhongMaterial({ color: 0x8a7a50, specular: 0xb09050, shininess: 60 });
     this.keeperMat.name = 'drowned:wtKeeper';
@@ -178,7 +178,7 @@ export class WTDoor {
     this.keeper.position.set(WT.magnet.x, WT.magnet.y - 0.06, HZ - 0.005);
     parent.add(this.keeper);
     // the leak: thin sheets of water forced out of the two upright seams, arcing aft and down into the sea
-    this.jetMat = new THREE.MeshLambertMaterial({ map: opts.foamTex, color: 0xd0dcd8, transparent: true, depthWrite: false, opacity: 0, side: THREE.DoubleSide });
+    this.jetMat = new THREE.MeshLambertMaterial({ map: opts.foamTex, color: 0x9aa8a4, transparent: true, depthWrite: false, opacity: 0, side: THREE.DoubleSide });
     this.jetMat.name = 'drowned:wtJets';
     this._rows = 7;
     this._cols = 7;
@@ -200,7 +200,14 @@ export class WTDoor {
     jg.setAttribute('position', new THREE.BufferAttribute(this._jp, 3).setUsage(THREE.DynamicDrawUsage));
     jg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     jg.setIndex(idx);
-    jg.computeVertexNormals();
+    // (a fixed normal, up and aft: computed from the collapsed starting positions they would be NaN, and a NaN pixel
+    // spreads over the whole frame through the bloom)
+    const nrm = new Float32Array(nv * 3);
+    for (let i = 0; i < nv; i++) {
+      nrm[i * 3] = -0.6;
+      nrm[i * 3 + 1] = 0.8;
+    }
+    jg.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     jg.boundingSphere = new THREE.Sphere(new THREE.Vector3(BX - 0.6, 1.5, 0), 2.5);
     this.jets = new THREE.Mesh(jg, this.jetMat);
     this.jets.name = 'WTDoor:jets';
@@ -269,7 +276,7 @@ export class WTDoor {
     const k = this.leak * smoothstep(0.9, 1, this.shut);
     this.jets.visible = k > 0.01;
     if (!this.jets.visible) return;
-    this.jetMat.opacity = 0.35 + 0.45 * k;
+    this.jetMat.opacity = 0.25 + 0.35 * k;
     if (this.jetMat.map) this.jetMat.map.offset.y = (this.jetMat.map.offset.y - h * 2.2) % 1;
     const xs = WT.hinge.x - WT.t;
     const sea = this.water.levelAt(xs);
@@ -344,7 +351,7 @@ export class Pump {
     this.motor = new THREE.Group();
     this.motor.name = 'Pump:motor';
     parent.add(this.motor);
-    this.meshes = b.build((k) => opts.paint, this.motor, 'pump');
+    this.meshes = b.build((k) => opts[k] || opts.paint, this.motor, 'pump');
     // the pilot lamp (a jewel), the gauge's face and needle
     this.lampMat = new THREE.MeshBasicMaterial({ color: 0x220a04, toneMapped: false });
     this.lampMat.name = 'drowned:pumpLamp';

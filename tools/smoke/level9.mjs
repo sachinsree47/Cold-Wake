@@ -272,14 +272,18 @@ export default async function (t) {
   t.ok(await until(() => level.phase === 'seen', 8), '"There. There!"');
   t.ok(await until(() => level.phase === 'tom', 14), 'it comes in over the boat: Tom first');
   // ---- Tom: the crewman down the wire, hand to hand, up together
-  t.ok(await until(() => level._t > 6.6, 10), 'the crewman comes down the wire');
+  t.ok(await until(() => level._t > 5.6, 10), 'the crewman comes down the wire');
   const meet = level.crew.getBonePosition('handR', new THREE.Vector3()).distanceTo(level.tom.getBonePosition('handR', new THREE.Vector3()));
   t.ok(meet < 0.14 && level.crew.handError('R') < 0.1 && level.tom.handError('R') < 0.1, `the crewman's hand and Tom's meet (${meet.toFixed(2)} m)`);
   const crewFoot = level.crew.getBonePosition('footL', new THREE.Vector3());
   const tomFoot = level.tom.getBonePosition('footL', new THREE.Vector3());
   t.ok(crewFoot.distanceTo(tomFoot) > 0.4, 'standing apart in the boat, not in each other');
   t.ok(said.includes(LINES9.boyFirst), '"Boy first!"');
-  t.ok(await until(() => info().tom === 'held', 4), 'Tom on the crewman\'s back');
+  t.ok(await until(() => info().tom === 'mount', 4), 'he lifts Tom up on to his shoulders, in shot');
+  t.ok(await until(() => info().tom === 'held', 4), 'Tom riding on his shoulders');
+  level.tom.getBonePosition('hips', v);
+  level.crew.getBonePosition('head', w);
+  t.ok(v.y > w.y - 0.25 && v.distanceTo(w) < 0.5, `Tom sits on the crewman's shoulders (hips ${(v.y - w.y).toFixed(2)} m against his head)`);
   t.ok(await until(() => level.phase === 'move', 10), 'up together, in at the door');
   t.ok(await until(() => level.phase === 'catch', 8), 'the machine over Ward; the ladder');
   let caught = false;

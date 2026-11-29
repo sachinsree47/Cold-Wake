@@ -41,7 +41,7 @@ import { getFlag, getTotals, recordPart, retryHealth, saveCheckpoint, setFlag } 
 import { IceShelf } from '../world/iceshelf/IceShelf.js';
 import { RUNG } from '../world/iceshelf/Helicopter.js';
 import { Humanoid } from '../characters/Humanoid.js';
-import { climbOutOrigin } from '../characters/clips.js';
+import { LIFT, climbOutOrigin } from '../characters/clips.js';
 import { PartBase } from './PartBase.js';
 import {
   AIM9,
@@ -67,7 +67,7 @@ const CH = CHAPTERS[4];
 const PART = PARTS[8];
 const S = ICESHELF;
 const PLAYING = new Set(['locker', 'load', 'drop', 'aim', 'thud', 'climb', 'track', 'catch', 'ladder', 'reach']);
-const PAUSABLE = new Set(['intro', 'locker', 'take', 'load', 'drop', 'aim', 'flare', 'thud', 'step', 'climb', 'over', 'track', 'seen', 'tom', 'move', 'catch', 'caught', 'ladder', 'reach', 'clasp', 'lifted']);
+const PAUSABLE = new Set(['intro', 'rise', 'locker', 'take', 'load', 'drop', 'aim', 'flare', 'thud', 'step', 'climb', 'over', 'track', 'seen', 'tom', 'move', 'catch', 'caught', 'ladder', 'reach', 'clasp', 'lifted']);
 const MUSIC = { dawn: 0.35, locker: 0.4, load1: 0.55, fire1: 0.8, thud: 0.6, climb: 0.75, load2: 0.6, fire2: 0.9, seen: 1, tom: 0.9, ladder: 0.95, hand: 1, lifted: 0.5 };
 const at = (b) => BEATS9.indexOf(b);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -78,10 +78,14 @@ const crossed = (a, b, m) => a < m && b >= m;
 const CATCH_RUNG = 20;
 const PER_PULL = 2;
 const TOP_RUNG = 2;
+const LIFT_MOUNT = LIFT.mountAt; // from here in mountShoulders the boy sits on the adult's mount('shoulders')
 /** In the boat (her frame, x toward the bow, z to starboard): where they are. */
-const TOM_SEAT = new THREE.Vector3(0.62, 0, 0.02);
-const WARD_SIT = new THREE.Vector3(-0.5, 0, -0.05);
-const CLIMB_AT = new THREE.Vector3(-1.0, 0, 0.42); // standing by the starboard side under the climb
+// (her thwarts are at x -2.1, -1.05, 0, 1.05, 2.1, 0.24 wide: everyone keeps between them, nobody walks through one)
+const TOM_SEAT = new THREE.Vector3(-0.58, 0, 0.0); // between the thwarts at 0 and -1.05, facing aft, to Ward
+const TOM_REACH = new THREE.Vector3(-0.78, 0, 0.0); // standing up there for the crewman, facing forward
+const CREW_AT = new THREE.Vector3(-0.33, 0, 0.0); // where the crewman lands, facing aft, 0.45 from Tom (clips.js LIFT)
+const WARD_SIT = new THREE.Vector3(-1.62, 0, -0.04); // between the thwarts at -1.05 and -2.1, facing forward, to Tom
+const CLIMB_AT = new THREE.Vector3(-1.5, 0, 0.5); // standing by the starboard side under the climb
 
 const _v = new THREE.Vector3();
 const _a = new THREE.Vector3();
@@ -262,6 +266,8 @@ export class Level9Flare extends PartBase {
     this.wire.visible = false;
     this.tom.group.visible = true;
     this._tomIn = 'boat';
+    this._tomUp = 0;
+    this._mountT = 0;
     this.tom.play('sitBoat', { fade: 0 });
     set.heli.setRotor(0);
     set.heli.setLight(0);
@@ -292,7 +298,7 @@ export class Level9Flare extends PartBase {
       this._flares = 1;
       this._takePistol();
       this.cart.group.visible = false;
-      this._inBoat(CLIMB_AT, 0);
+      this._inBoat(L.standLocal, Math.PI);
       this.hero.play('idle', { fade: 0 });
       saveCheckpoint('climb', this.health.value);
       this._thudStart();
@@ -327,6 +333,7 @@ export class Level9Flare extends PartBase {
     if (this._boat) this._inBoat();
     const p = this.phase;
     if (p === 'intro') this._updateIntro(dt, prev);
+    else if (p === 'rise') this._updateRise(dt);
     else if (p === 'locker') this._updateLocker(dt);
     else if (p === 'take') this._updateTake(dt, prev);
     else if (p === 'load') this._updateLoad(dt);
@@ -502,40 +509,44 @@ export class Level9Flare extends PartBase {
     return out.set(this.pos.x + Math.cos(h) * x + Math.sin(h) * z, this.pos.y + y, this.pos.z - Math.sin(h) * x + Math.cos(h) * z);
   }
 
-  /** Tom, wherever he is: in the boat (sitting, or up for the crewman), held on the wire, in the cabin. */
+  /** Tom, wherever he is: huddled in the boat, up on his feet for the crewman, on his shoulders, in the cabin. */
   _placeTom(dt) {
     const tom = this.tom;
     const g = tom.group;
-    if (this._tomIn === 'boat' || this._tomIn === 'reach') {
-      _v.copy(this._tomIn === 'reach' ? _a.set(0.25, 0, 0.1) : TOM_SEAT);
+    const st = this._tomIn;
+    const onFeet = st === 'reach' || (st === 'mount' && (this._mountT || 0) < LIFT_MOUNT);
+    if (st === 'boat' || onFeet) {
+      // getting up: off the boards and turned round to face the crewman, over 1.4 s (no jump: he turns as he rises)
+      const up = st === 'boat' ? 0 : (this._tomUp = Math.min(1, (this._tomUp || 0) + (dt > 0 ? dt : 0) / 1.4));
+      const k = ease(up);
+      _v.lerpVectors(TOM_SEAT, TOM_REACH, k);
       _v.y = this.set.floor;
       this.set.boatPoint(_v, g.position);
-      g.rotation.set(0, this.set.boatHeading(Math.PI), 0);
-      if (this._tomIn === 'boat') {
-        if (tom.current !== 'sitBoat') tom.play('sitBoat', { fade: 0.6 });
-        // huddled: ducked down in the cold, up when something happens; watching Ward
-        const act = this.phase === 'intro' ? 0.6 - 0.4 * smoothstep(4, 6, this._t) : this.phase === 'flare' ? 0.1 : 0.45;
-        this._tomAct = dt > 0 ? damp(this._tomAct ?? act, act, 2, dt) : act;
-        tom.setAct?.(this._tomAct);
-        this.hero.getBonePosition('head', _b);
-        tom.setLookTarget?.(this.phase === 'flare' ? this.set.flare.pos : _b);
-        tom.setExpression?.('fear', this.phase === 'flare' ? 0.8 : 0.5);
-      }
-    } else if (this._tomIn === 'held') {
-      this.crew.mount('back').getWorldPosition(g.position);
-      this.crew.mount('back').getWorldQuaternion(g.quaternion);
-      if (tom.current !== 'piggyback') tom.play('piggyback', { fade: 0 });
-      tom.setAct?.(0.9);
-      tom.setExpression?.('fear', 0.7);
-    } else if (this._tomIn === 'cabin') {
+      g.rotation.set(0, this.set.boatHeading(Math.PI * (1 - k)), 0);
+    }
+    if (st === 'boat') {
+      if (tom.current !== 'sitBoat') tom.play('sitBoat', { fade: 0.6 });
+      // huddled: ducked down in the cold, up when something happens; watching Ward
+      const act = this.phase === 'intro' ? 0.65 - 0.4 * smoothstep(4, 6, this._t) : this.phase === 'flare' ? 0.1 : 0.45;
+      this._tomAct = dt > 0 ? damp(this._tomAct ?? act, act, 2, dt) : act;
+      tom.setAct?.(this._tomAct);
+      this.hero.getBonePosition('head', _b);
+      tom.setLookTarget?.(this.phase === 'flare' ? this.set.flare.pos : _b);
+      tom.setExpression?.('fear', this.phase === 'flare' ? 0.8 : 0.5);
+    } else if ((st === 'mount' && !onFeet) || st === 'held') {
+      // on the crewman's shoulders (mountShoulders from LIFT.mountAt on, then rideShoulders): on his mount
+      this.crew.mount('shoulders').getWorldPosition(g.position);
+      this.crew.mount('shoulders').getWorldQuaternion(g.quaternion);
+      tom.setExpression?.('fear', 0.6);
+    } else if (st === 'cabin') {
       const H = this.set.heli.group;
       H.updateMatrixWorld(true);
       g.position.set(-1.25, 0, 0.25).applyMatrix4(H.matrixWorld);
       g.rotation.set(0, H.rotation.y + 0.6, 0);
-      if (tom.current !== 'sitBoat') tom.play('sitBoat', { fade: 0.6 });
+      g.visible = true;
+      if (tom.current !== 'sitBoat') tom.play('sitBoat', { fade: 0 });
       tom.setAct?.(0.2);
-    } else {
-      g.visible = false;
+      tom.setLookTarget?.(this.hero.getBonePosition('head', _b));
     }
   }
 
@@ -576,15 +587,67 @@ export class Level9Flare extends PartBase {
 
   _lockerStart() {
     this._setBeat('locker');
-    this._phase('locker');
-    this._cinema(false);
-    this._hand(true);
-    // (a cut: standing at the locker, facing aft over the thwart)
-    this._inBoat(this.set.boat.locker.standLocal, Math.PI);
-    this.hero.play('liftEdge', { fade: 0.2 });
-    this._place(null);
-    this._refreshObjectives();
+    this._phase('rise');
+    this._riseDone = false;
+    // up off the boards, a turn and two steps aft to the locker (one movement, no cut)
+    this.hero.play('idle', { fade: 1.0 });
+    this._walk = null;
     this._view.fresh = true;
+  }
+
+  /** Two steps in the boat from where Ward is to `to` (her frame) facing `yaw`, over `dur` s: each foot in turn. */
+  _planSteps(to, yaw, dur) {
+    const B = this._boat;
+    let dy = yaw - B.yaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    this._walk = { a0: B.at.clone(), y0: B.yaw, a1: to.clone(), y1: B.yaw + dy, t: 0, dur };
+  }
+
+  /** The step plan on by dt: the body eases along, each foot lifts, travels and is put down in turn. True when done. */
+  _tickSteps(dt) {
+    const W = this._walk;
+    if (!W) return true;
+    W.t += dt;
+    const u = clamp(W.t / W.dur, 0, 1);
+    const b = ease(u);
+    this._boat.at.lerpVectors(W.a0, W.a1, b);
+    this._boat.yaw = lerp(W.y0, W.y1, b);
+    this._inBoat();
+    const foot = (s, at, yaw, out) => {
+      const lat = s === 'L' ? 0.1 : -0.1;
+      // the figure's left in her frame, facing yaw (0 = her bow): (-sin yaw, 0, -cos yaw)
+      out.set(at.x - Math.sin(yaw) * lat, this.set.floor + 0.085, at.z - Math.cos(yaw) * lat);
+      return out;
+    };
+    for (const s of ['R', 'L']) {
+      const k = s === 'R' ? smoothstep(0.05, 0.55, u) : smoothstep(0.45, 0.95, u);
+      foot(s, W.a0, W.y0, _a);
+      foot(s, W.a1, W.y1, _b);
+      _a.lerp(_b, k);
+      _a.y += 0.12 * Math.sin(Math.PI * k);
+      this.hero.setFootTarget?.(s, this.set.boatPoint(_a, _c), { blend: 0.25 });
+    }
+    if (u >= 1) {
+      this._walk = null;
+      for (const s of ['L', 'R']) this.hero.setFootTarget?.(s, null, { blend: 0.35 });
+      return true;
+    }
+    return false;
+  }
+
+  _updateRise(dt) {
+    const t = this._t;
+    this._place(null);
+    if (t < 1.1) return; // standing up (the cross-fade out of sitting on the heels)
+    if (!this._walk && !this._riseDone) this._planSteps(this.set.boat.locker.standLocal, Math.PI, 1.5);
+    if (this._tickSteps(dt) && !this._riseDone) {
+      this._riseDone = true;
+      this._phase('locker');
+      this._cinema(false);
+      this._hand(true);
+      this.hero.play('liftEdge', { fade: 0.5 });
+      this._refreshObjectives();
+    }
   }
 
   _lockerHands(blend = 0.25) {
@@ -989,10 +1052,10 @@ export class Level9Flare extends PartBase {
     this._cinema(true);
     this._held = false; // the pistol into the belt
     this.pistol.group.visible = false;
-    // (a cut: by the starboard side under the climb, facing the ice)
-    this._inBoat(CLIMB_AT, -Math.PI / 2);
-    this.hero.play('idle', { fade: 0 });
-    this._place(null);
+    // two steps to the starboard side under the climb, turning to face the ice (no cut), then up
+    if (!this._boat) this._inBoat(CLIMB_AT, -Math.PI / 2);
+    this._planSteps(CLIMB_AT, -Math.PI / 2, 1.5);
+    this._shuffled = false;
     const gw = this.set.boatPoint(_a.set(CLIMB_AT.x, 0.65 + 0.03, 1.08), new THREE.Vector3());
     // the first holds: the hands at reach over the gunwale, the feet on the gunwale then the ice
     const f0 = gw.y;
@@ -1012,23 +1075,45 @@ export class Level9Flare extends PartBase {
     this._climb.rise = (S.top - 1.55 - this._climb.base) / CLIMB9.holds;
     this._climb.hand.R = this._climb.hand.L + this._climb.rise;
     this._climb.foot.L = f0 + this._climb.rise;
-    this._step = { from: this.pos.clone(), to: new THREE.Vector3(this.set.wallX(S.climbZ, 1) - 0.3, this._climb.base, S.climbZ) };
+    this._step = { to: new THREE.Vector3(this.set.wallX(S.climbZ, 1) - 0.3, this._climb.base, S.climbZ), t: 0 };
     this._face('effort', 0.5);
     this._view.fresh = true;
   }
 
   _updateStep(dt) {
-    const t = this._t;
     const T = this._step;
-    // up on to the gunwale: the hands go to the ice first, then a foot, then the other
-    const u = ease(clamp((t - 0.3) / 1.2, 0, 1));
-    this.pos.lerpVectors(T.from, T.to, u);
+    if (!this._shuffled) {
+      this._place('idle');
+      if (!this._tickSteps(dt)) return;
+      this._shuffled = true;
+      T.from = this.pos.clone();
+      T.feet = { L: this.hero.getBonePosition('footL', new THREE.Vector3()), R: this.hero.getBonePosition('footR', new THREE.Vector3()) };
+      this._boat = null;
+      this.heading = Math.PI / 2;
+    }
+    T.t += dt;
+    const s = T.t;
+    // up on to the gunwale, each limb in turn: both hands to the ice, the right foot on to the gunwale, the body up
+    // over it, the left foot on to the first hold of the ice
+    const C = this._climb;
     this.heading = Math.PI / 2;
-    this._boat = null;
-    if (t > 0.2) this._place('ladder', 0.6);
-    else this._place('idle');
-    this._climbLimbs(t < 0.6 ? 0.6 : 0.15);
-    if (t >= 1.8) {
+    this.pos.lerpVectors(T.from, T.to, ease(clamp((s - 0.45) / 1.2, 0, 1)));
+    this._place('ladder', 0.6);
+    const hb = 0.45;
+    this.hero.setHandTarget?.('L', this._hold('hand', 'L', C.hand.L, _a), { blend: hb, grip: 1 });
+    this.hero.setHandTarget?.('R', this._hold('hand', 'R', C.hand.R, _a), { blend: hb + 0.2, grip: 1 });
+    const kR = smoothstep(0.5, 1.0, s);
+    const kL = smoothstep(1.05, 1.6, s);
+    this._footHold('R', C.foot.R, _b);
+    _a.copy(T.feet.R).lerp(_b, kR);
+    _a.y += 0.25 * Math.sin(Math.PI * kR);
+    this.hero.setFootTarget?.('R', _a, { blend: 0.2 });
+    this._footHold('L', C.foot.L, _b);
+    _a.copy(T.feet.L).lerp(_b, kL);
+    _a.y += 0.2 * Math.sin(Math.PI * kL);
+    _a.x -= 0.12 * Math.sin(Math.PI * kL);
+    this.hero.setFootTarget?.('L', _a, { blend: 0.2 });
+    if (s >= 1.9) {
       this._phase('climb');
       this._cinema(false);
       this._hand(true);
@@ -1236,10 +1321,11 @@ export class Level9Flare extends PartBase {
     this._cinema(true);
     this.game.audio.setLoopVolume('engine', 0.6, 2);
     // first over the boat, its door toward the ice (its body out over the sea)
-    // (the wire comes down a little aft of Tom, so the crewman lands facing him across the thwart's width)
-    const boatMid = this.set.boatPoint(_a.set(-0.55, this.set.floor, -0.3), new THREE.Vector3());
-    this._hoverT = this._hoverAt(boatMid.clone().add(_b.set(0, TOM9.doorUp, 0)), new THREE.Vector3(1, 0, 0));
-    this._hoverT.boat = boatMid;
+    // (the wire comes down to where the crewman will stand, 0.45 aft of where Tom stands up for him)
+    const land = this.set.boatPoint(_a.copy(CREW_AT).setY(this.set.floor), new THREE.Vector3());
+    const out = new THREE.Vector3(1, 0, 0);
+    this._hoverT = this._hoverAt(land.clone().addScaledVector(out, -0.35).add(_b.set(0, TOM9.doorUp, 0)), out);
+    this._hoverT.boat = land;
     this._hover = this._hoverT;
     this._from = { pos: H.group.position.clone(), yaw: H.group.rotation.y };
     this._view.fresh = true;
@@ -1302,99 +1388,111 @@ export class Level9Flare extends PartBase {
     this._setBeat('tom');
     this._phase('tom');
     this.crew.group.visible = true;
-    this.crew.play('hang', { fade: 0 });
+    this.crew.play('idle', { fade: 0 });
+    this.crew.setArmPose?.(null, { blend: 0 });
     this.wire.visible = true;
     this._view.fresh = true;
   }
 
-  /** The hook on the wire (world): under the door, `down` metres paid out. */
-  _hook(down, out = new THREE.Vector3()) {
+  /** The winch arm over the door (world). */
+  _winch(out = new THREE.Vector3()) {
     this.set.heli.door.getWorldPosition(out);
     out.addScaledVector(this._hoverT.outDir, 0.35);
-    out.y -= 0.2 + down;
+    out.y += 0.6;
     return out;
   }
 
   _wireTo(hook) {
-    this.set.heli.door.getWorldPosition(_a);
-    _a.addScaledVector(this._hoverT.outDir, 0.35);
-    _a.y += 0.6; // the winch arm over the door
-    const len = _a.distanceTo(hook);
+    this._winch(_a);
+    const len = Math.max(0.05, _a.distanceTo(hook));
     this.wire.position.lerpVectors(_a, hook, 0.5);
     this.wire.scale.set(1, len, 1);
     this.wire.quaternion.setFromUnitVectors(UP, _b.subVectors(_a, hook).normalize());
   }
 
+  /**
+   * Tom's rescue. The crewman rides the wire in a harness hooked at his chest (he stands in it, so there is no change of
+   * pose when he lands), comes down into the boat 0.45 m from where Tom stands up for him, and they take each other's
+   * right hand. Then he lifts the boy up on to his shoulders (liftChild / mountShoulders: the pair is made to meet), takes
+   * his shins, and the wire hauls the two of them up to the door.
+   */
   _updateTom(dt, prev) {
     const t = this._t;
     const V = this._hoverT;
     this._holdHover(dt, V);
     this.set.heli.aimLight(_a.copy(V.boat));
     this._place('idle');
-    this.hero.setLookTarget?.(_a.copy(V.boat).add(_b.set(0, 1, 0)));
     const crew = this.crew;
-    const floorY = this.set.boatPoint(_a.set(0, this.set.floor, 0), _c).y;
-    const full = this.set.heli.door.getWorldPosition(_d).y - 0.2 - (floorY + 1.98);
-    // the crewman comes down the wire, hanging from the hook; lands in the boat by Tom
-    const boatYaw = this.set.boatHeading(0);
-    if (t < 4.6) {
-      const down = full * ease(clamp((t - 0.4) / TOM9.down, 0, 1));
-      const hook = this._hook(down, new THREE.Vector3());
-      this._wireTo(hook);
-      crew.group.position.copy(hook);
-      crew.group.rotation.set(0, boatYaw, 0); // facing the bow (Tom)
-      if (crew.current !== 'hang') crew.play('hang', { fade: 0.2 });
-      crew.setAct?.(0.2);
-    } else if (t < 7.8) {
-      // in the boat: standing, the wire still on him; Tom stands and reaches; hand to hand
-      const hook = this._hook(full, new THREE.Vector3());
-      this._wireTo(hook);
-      _v.copy(hook);
-      _v.y = floorY;
-      crew.group.position.copy(_v);
-      crew.group.rotation.set(0, boatYaw, 0);
-      if (crew.current !== 'idle') crew.play('idle', { fade: 0.35 });
-      if (this._tomIn === 'boat') {
-        this._tomIn = 'reach';
-        this.tom.play('reachUp', { fade: 0.6 });
-      }
-      // the meeting point between them, a little over Tom's head
+    const CHEST = 1.32; // the harness ring over his feet
+    const floorY = this.set.boatPoint(_a.copy(CREW_AT).setY(this.set.floor), _c).y;
+    const land = _c.clone();
+    const winch = this._winch(new THREE.Vector3());
+    const top = winch.y - 0.5 - CHEST; // his feet with the ring just under the winch arm
+    const T_LAND = 0.4 + TOM9.down;
+    const T_HANDS = T_LAND + 0.5;
+    const T_LIFT = T_HANDS + 1.8;
+    const T_UP = T_LIFT + 1.7;
+    const T_IN = T_UP + TOM9.up;
+    // where his feet are: down the wire, in the boat, up the wire, in at the door
+    let feetY;
+    if (t < T_LAND) feetY = lerp(top, floorY, ease(clamp((t - 0.4) / TOM9.down, 0, 1)));
+    else if (t < T_UP) feetY = floorY;
+    else feetY = lerp(floorY, top, ease(clamp((t - T_UP) / TOM9.up, 0, 1)));
+    crew.group.position.set(land.x, feetY, land.z);
+    if (t >= T_IN) crew.group.position.addScaledVector(V.outDir, -1.0 * ease(clamp((t - T_IN) / 1.0, 0, 1)));
+    crew.group.rotation.set(0, this.set.boatHeading(Math.PI), 0); // facing aft, to Tom
+    // the wire to the ring at his chest; his left hand on it over the ring
+    const ring = _d.set(crew.group.position.x, crew.group.position.y + CHEST, crew.group.position.z);
+    this._wireTo(ring);
+    if (t < T_HANDS || t >= T_UP) crew.setHandTarget?.('L', _b.copy(ring).add(_a.set(0, 0.35, 0)), { blend: 0.3, grip: 1 });
+    else crew.setHandTarget?.('L', null, { blend: 0.4 });
+    crew.setLookTarget?.(this.tom.getBonePosition('head', _b));
+    // Tom: up on his feet for him, then hand to hand
+    if (t >= T_LAND - 1.2 && this._tomIn === 'boat') {
+      this._tomIn = 'reach';
+      this.tom.play('idle', { fade: 0.9 });
+    }
+    if (t >= T_HANDS && t < T_LIFT) {
       this.tom.getBonePosition('head', _a);
       crew.getBonePosition('chest', _b);
-      const meet = _c.lerpVectors(_a, _b, 0.45);
-      meet.y = Math.max(_a.y, _b.y) + 0.12;
-      const k = smoothstep(5.0, 6.0, t);
-      if (k > 0) {
-        crew.setHandTarget?.('R', meet, { blend: 0.4, grip: 0.3 + 0.7 * smoothstep(6.0, 6.4, t) });
-        this.tom.setHandTarget?.('R', meet, { blend: 0.4, grip: 0.3 + 0.7 * smoothstep(6.0, 6.4, t) });
-      }
-      this.tom.setExpression?.('fear', 0.6);
-      this.tom.setAct?.(0.2);
-    } else {
-      // up together: Tom on his back, arms round his neck; the wire hauls them to the door
-      if (this._tomIn !== 'held') {
-        this._tomIn = 'held';
-        crew.setHandTarget?.('R', null, { blend: 0.2 });
-        this.tom.setHandTarget?.('R', null, { blend: 0 });
-        crew.play('hang', { fade: 0.25 });
-        this._view.fresh = true; // a cut
-      }
-      const up = full * (1 - ease(clamp((t - 8.0) / TOM9.up, 0, 1)));
-      const hook = this._hook(up, new THREE.Vector3());
-      this._wireTo(hook);
-      crew.group.position.copy(hook);
-      crew.group.rotation.set(0, this._hoverT.yaw + Math.PI, 0);
+      const meet = _c.lerpVectors(_a, _b, 0.5);
+      meet.y = _a.y + 0.05;
+      const g = 0.2 + 0.8 * smoothstep(T_HANDS + 0.6, T_HANDS + 0.9, t);
+      crew.setHandTarget?.('R', meet, { blend: 0.45, grip: g });
+      this.tom.setHandTarget?.('R', meet, { blend: 0.45, grip: g });
+      this.tom.setExpression?.('fear', 0.7);
     }
-    if (crossed(prev, t, 4.9)) {
+    if (crossed(prev, t, T_LIFT)) {
+      // up on to his shoulders, the clips that meet: he takes the boy under the arms
+      crew.setHandTarget?.('R', null, { blend: 0.25 });
+      this.tom.setHandTarget?.('R', null, { blend: 0.25 });
+      crew.playOnce('liftChild', { fade: 0.25 });
+      this.tom.playOnce('mountShoulders', { fade: 0.25 });
+      this._tomIn = 'mount';
+      this._mountT = 0;
+    }
+    if (this._tomIn === 'mount') {
+      this._mountT += dt;
+      if (this._mountT >= 1.6) {
+        crew.setArmPose?.('carryShoulders', { blend: 0 });
+        crew.play('idle', { fade: 0 });
+        this.tom.play('rideShoulders', { fade: 0 });
+        this._tomIn = 'held';
+      }
+    }
+    if (crossed(prev, t, T_LAND + 0.3)) {
       this._say(LINES9.boyFirst, 2.6, true, CREW9);
       crew.setTalking?.(true);
       this._after(2.2, () => crew.setTalking?.(false));
     }
-    if (crossed(prev, t, 7.6)) this._wardSay(LINES9.goOn, 2.4);
-    if (t >= 12.6) {
-      // in at the door: Tom inside the cabin, the crewman at the door for Ward
+    if (crossed(prev, t, T_LIFT - 0.2)) this._wardSay(LINES9.goOn, 2.4);
+    this.hero.setLookTarget?.(crew.group.position);
+    if (t >= T_IN + 1.0) {
       this._tomIn = 'cabin';
       crew.group.visible = false;
+      crew.setArmPose?.(null, { blend: 0 });
+      crew.setHandTarget?.('L', null, { blend: 0 });
+      crew.setLookTarget?.(null);
       this.wire.visible = false;
       this._moveStart();
     }
@@ -1949,7 +2047,7 @@ export class Level9Flare extends PartBase {
       V.fov = 48;
       return true;
     }
-    if (p === 'locker' || p === 'take' || p === 'load' || p === 'drop' || p === 'thud' || (p === 'aim' && this._boat)) {
+    if (p === 'rise' || p === 'locker' || p === 'take' || p === 'load' || p === 'drop' || p === 'thud' || (p === 'aim' && this._boat)) {
       if (p === 'load' || p === 'drop') {
         pos.copy(this._local(-0.42, 1.62, -0.38, pos));
         look.copy(this._local(0.02, 1.08, 0.35, look));
