@@ -344,8 +344,7 @@ export class Level9Flare extends PartBase {
       this.heading = Math.PI / 2;
       this.hero.play('idle', { fade: 0 });
       saveCheckpoint('shelf', this.health.value);
-      this._startSearch();
-      this._loadStart('load2');
+      this._thudStart();
     }
     this._view.fresh = true;
   }
@@ -403,8 +402,8 @@ export class Level9Flare extends PartBase {
     this._placeCamera(dt);
     this.set.update(dt, this._clock, this.camera);
     // (the flare overhead, close: its light at the set's strength blew the bloom out over the ice)
-    this.set.flare.light.intensity *= 0.45;
-    this.set.flare.shadowLight.intensity *= 0.35;
+    this.set.flare.light.intensity *= 0.06;
+    this.set.flare.shadowLight.intensity *= 0.07;
   }
 
   _readPointer(dt) {
@@ -434,13 +433,13 @@ export class Level9Flare extends PartBase {
     audio.setMusicIntensity?.(MUSIC[this.beat] ?? 0.5);
     const red = this.set.flare.k * (this.set.flare.apex ? 1 : 0.7);
     this._red = dt > 0 ? damp(this._red || 0, red, 5, dt) : red;
-    this.set.setRed(this._red * 0.85);
+    this.set.setRed(this._red * 0.22); // a red glow from the flare; the scene stays plainly visible
     this.set.setDawn(clamp(0.3 + 0.7 * (at(this.beat) / at('lifted')), 0, 1));
     const holding = ['climb', 'step', 'locker', 'ladder', 'reach', 'caught', 'catch', 'load', 'aim', 'track'].includes(this.phase);
     const want = at(this.beat) >= at('lifted') ? 0.12 : 0.2 + 0.5 * (1 - this.cold);
     const w = holding ? Math.min(want, 0.04) : want;
     this._shiver = dt > 0 ? damp(this._shiver, w, 2, dt) : w;
-    this.hero.setShiver?.(this._shiver);
+    this.hero.setShiver?.(at(this.beat) >= at('lifted') ? this._shiver : Math.min(this._shiver, 0.03));
     // Tom: cold and frightened; still when he holds on to something
     const tw = this._tomIn === 'held' || this._tomIn === 'reach' ? 0.05 : at(this.beat) >= at('lifted') ? 0.25 : 0.5;
     this._tomShiver = dt > 0 ? damp(this._tomShiver || tw, tw, 2, dt) : tw;
@@ -1106,11 +1105,8 @@ export class Level9Flare extends PartBase {
       this._face('fear', 0.5);
     }
     if (crossed(prev, t, 3.0)) this._tomSay(LINES9.tomWhere, 1.6);
-    if (crossed(prev, t, 4.8)) this._wardSay(LINES9.oneLeft, 2.0);
-    if (t >= 7.0) {
-      this._startSearch();
-      this._loadStart('load2');
-    }
+    if (crossed(prev, t, 4.8)) this._wardSay(LINES9.there, 2.0);
+    if (t >= 6.4) this._comeIn();
   }
 
   /** The holds of the wall: hands at x = wall - 0.035, feet (ankles) at wall - 0.14, a hand's breadth either side. */
@@ -1341,6 +1337,14 @@ export class Level9Flare extends PartBase {
   }
 
   // ------------------------------------------------------------------------------------------- the search
+
+  /** The one flare was seen: the helicopter, heard out over the sea, turns in. */
+  _comeIn() {
+    this._startSearch();
+    this._flySearch(0.01);
+    this._search.hit = true;
+    this._seenStart();
+  }
 
   _startSearch() {
     this._search = { t: 0, bearing: SEARCH9.from, hit: false, pos: new THREE.Vector3() };
@@ -2399,13 +2403,9 @@ export class Level9Flare extends PartBase {
       }
     } else if (beat === 'load2' || beat === 'fire2') {
       this._world('load2');
-      if (beat === 'fire2') this._win();
     } else {
       this._world('load2');
-      this._win();
-      this._search.hit = true;
-      this._aim.shown.yaw = this._search.bearing;
-      this._seenStart();
+      this._comeIn();
       if (beat !== 'seen') {
         fast('seen');
         if (beat !== 'tom') {

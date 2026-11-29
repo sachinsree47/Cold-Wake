@@ -254,32 +254,12 @@ export default async function (t) {
   await run(4);
   const fx1 = level.set.flare.pos.clone();
   t.ok(fx1.y - fx0.y > 40 && Math.hypot(fx1.x - fx0.x, fx1.z - fx0.z) < 0.3 * (fx1.y - fx0.y), `it goes straight up (${(fx1.y - fx0.y).toFixed(0)} m up, ${Math.hypot(fx1.x - fx0.x, fx1.z - fx0.z).toFixed(0)} m across)`);
-  t.ok(level.set.red > 0.3 && level.set.flare.light.intensity > 100, `the sky goes red (${level.set.red.toFixed(2)})`);
+  t.ok(level.set.red > 0.08 && level.set.red < 0.3 && level.set.flare.light.intensity > 50, `a red glow, not a red screen (${level.set.red.toFixed(2)})`);
   t.ok(await until(() => level.phase === 'thud', 14), 'nothing answers');
   t.ok(said.includes(LINES9.somebody) && said.includes(LINES9.tomNobody) && getProgress().checkpoint === 'shelf', '"Come on. Somebody." Tom: "Nobody\'s coming." The checkpoint');
-  t.ok(await until(() => level.phase === 'load', 12), 'the engines; the last cartridge');
-  t.ok(said.includes(LINES9.engines) && said.includes(LINES9.oneLeft), '"Engines..." "One left."');
+  t.ok(await until(() => level.phase === 'seen', 14), 'the engines: the one flare was seen, it comes in');
+  t.ok(said.includes(LINES9.engines) && info().flares === 1, '"Engines..." One flare only');
 
-  // ---- the second flare
-  level.debug.win();
-  t.eq(level.phase, 'track', 'loaded: find the engines');
-  for (let k = 0; k < 400; k++) {
-    let d = level.debug.heliBearing() - info().aim.yaw;
-    d = ((d + 540) % 360) - 180;
-    const up = 86 - info().aim.pitch;
-    if (Math.abs(d) < 3 && Math.abs(up) < 3) break;
-    input.simulatePointer(input.pointer.x + Math.max(-15, Math.min(15, d / AIM9.perPx)), input.pointer.y - Math.max(-15, Math.min(15, up / AIM9.perPx)));
-    await run(1 / 60);
-  }
-  input.simulate('ShiftLeft', true);
-  await run(0.1);
-  mouse(true);
-  await run(1 / 60);
-  mouse(false);
-  input.simulate('ShiftLeft', false);
-  await run(0.1);
-  t.ok(level.phase === 'flare' && info().heli.hit, 'turned to the sound, steadied, fired: where its crew will see it');
-  t.ok(await until(() => level.phase === 'seen', 8), '"There. There!"');
   t.ok(await until(() => level.phase === 'tom', 14), 'it comes in over the boat: Tom first');
   // ---- Tom: the crewman down the wire, hand to hand, up together
   t.ok(await until(() => level._t > 5.6, 10), 'the crewman comes down the wire');
@@ -357,18 +337,8 @@ export default async function (t) {
 
   // ================================================================================ a missed flare; the cold; checkpoints
   await fresh({ checkpoint: 'shelf' });
-  t.ok(level.beat === 'load2' && level.phase === 'load', 'a retry at \'shelf\' begins on the top with the last cartridge');
-  level.debug.win();
-  level._aim.yaw = level.debug.heliBearing() + 90;
-  level._aim.pitch = 86;
-  await run(0.1);
-  mouse(true);
-  await run(1 / 60);
-  mouse(false);
-  t.ok(await until(() => level.phase === 'dead', 15), 'a flare wide of it: the helicopter flies on');
-  t.eq(level.gameOver.reason, GAME_OVER9.missed, '"The helicopter flew on."');
-  await until(() => ui.modal === 'gameover', 6);
-  ui.hideGameOver();
+  t.ok(level.phase === 'thud' && !info().inBoat, 'a retry at the shelf begins on the top after the flare: the engines');
+  t.ok(await until(() => level.phase === 'seen', 12), 'and the helicopter comes in');
 
   await fresh({ checkpoint: 'climb' });
   t.ok(level.phase === 'step' && info().inBoat && info().loaded, 'a retry at the climb begins in the boat, loaded, stepping up to the ice');
