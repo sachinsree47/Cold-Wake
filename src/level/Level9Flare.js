@@ -1367,6 +1367,7 @@ export class Level9Flare extends PartBase {
     H.group.rotation.set(0, this._from.yaw + dy * ease(clamp((t - 1) / 6, 0, 1)), 0.12 * Math.sin(Math.PI * u));
     _v.copy(this.pos).add(_a.set(0, 1, 0));
     _v.x += (1 - smoothstep(0, 1.6, t)) * 40;
+    H.setLight(0.6 - 0.45 * smoothstep(3, 6, t)); // it finds them, then is turned down (from behind Ward its beam whited out the frame)
     H.aimLight(_v);
     this._wash(dt, u);
     this.hero.setLookTarget?.(H.group.position);
