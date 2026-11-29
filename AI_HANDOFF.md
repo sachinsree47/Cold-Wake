@@ -9,6 +9,36 @@ owner asked you to do. `README.md` is the short human-facing version.
 
 ## 0. Version 0.2 is under way (read this first)
 
+### State on the evening of 29 November 2026 (the jam's build day): read this before anything below
+
+Much of what follows in this file describes the game as it was on 28 November. What is true now:
+
+- **The story as played:** Parts 1 to 6 (three chapters), then a short boarding scene, then Part 9, "The Flare",
+  shown as Chapter Four. `src/main.js` registers `level1` to `level7` (not 8) and `level9`. `level7` is
+  registered ONLY as the boarding scene: `Level7State` always starts `Level7Boat` at its `board` beat and hands
+  on to `level9` through `onNextPart`. The rest of `Level7Boat.js` and all of `Level8Sea.js` are unplayed.
+  `CHAPTERS[3]` in `src/config.js` is marked `hidden`; `CHAPTERS[4]` (The Flare) starts at `level7`.
+- **Part 5 is `src/level/Level5Boat.js`** (the wardrobe boat), not the swim (`Level5Dive.js`, retired) or the
+  fire (`Level5Fire.js`, retired). It carries the jam's special mechanism, the Domino Protocol: see the README
+  and the `DOMINO` block of `src/level/script5.js`; the set's side of it is `src/world/drowned/Machinery.js`
+  (`set.wtDoor`, `set.pump`, `set.junction`).
+- **Part 9 is `src/level/Level9Flare.js`** with its set in `src/world/iceshelf/`. Its story is the owner's new
+  one (Ward and Tom arrive in the lifeboat), not the one in section 5 of docs/story.md.
+- **Figures** (`src/characters/Humanoid.js`) now have `setExpression(name, amount)`, `setTalking(on)` and a
+  `setShiver(k)` that reads at game distance, all applied before the limbs are solved so a gripping hand stays
+  on its hold.
+- **The score** follows each level's `beat` and `phase` through `src/audio/scenes.js` (`audio.setContext`,
+  called from `PartBase._beginFrame`).
+- **Tests:** `node tools/smoke.mjs` (level7 and level8 are parked); browser flows `node tools/e2e.mjs --only
+  title,profile,level,corridor,lift,stairs,deck,wireless,flare`. The `boat` and `sea` flows belong to the cut
+  parts. Several checks wait on real timers and fail on a heavily loaded machine: rerun a failure alone first.
+- **The owner's rules grew today** (their words are in docs/story.md section 8 and at the top of that file):
+  water must look real; no human figures in water as dressing; a hurt person shows it in face and body; a film
+  action scene when a task is completed; every climb with both legs; continuity of water from room to room.
+- **Known rough edges at the cut-off:** the wardrobe heave's hand contact in Part 5; the lowering of the boat in
+  the boarding scene; The Flare's ice and several of its cameras; nobody has listened to the new score.
+- **Git:** the repository is `https://github.com/sachinsree47/Cold-Wake` (branch `main`).
+
 The game is being rebuilt to the change brief `cold-wake-v0.2-brief.md` (a 58 s film and five chapters, era
 1958, hero surname Ward). **The sections below still describe v0.1.0 in places**; this list is what has changed
 so far. Work packages WP0 to WP9 of the brief are done; chapter 2 (WP13) is being built next, at the owner's

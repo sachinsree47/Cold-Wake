@@ -92,7 +92,6 @@ export const CREW9 = { speaker: 'The crewman', role: 'man' };
 export const TOM_VOICE = { speaker: 'Tom', role: 'child' };
 
 export const LINES9 = {
-  gotAway: 'The last boat got away at twenty past two.',
   firstLight: 'First light.',
   paint: "That's her paint.",
   ice: "...It's the ice.",

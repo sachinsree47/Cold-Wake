@@ -15,7 +15,7 @@ export default async function (t) {
   const scene = new THREE.Scene();
   set.attach(scene);
   const S = ICESHELF;
-  t.near(set.groundAt(S.edgeX + 0.3, S.climbZ), S.top, 0.12, 'the top just inside the climb is the shelf top');
+  t.near(set.groundAt(S.edgeX + 0.8, S.climbZ), S.top, 0.12, "the top just inside the climb is the shelf top");
   t.ok(set.groundAt(S.edgeX - 0.3, S.climbZ) === -Infinity, 'just outside it, the sea');
   t.ok(set.onShelf(S.edgeX + 2, S.climbZ) && !set.onShelf(S.edgeX - 1, S.climbZ), 'walkable inside the edge, not off it');
   const wx = [0.5, 1.5, 2.5].map((y) => set.wallX(S.climbZ, y));

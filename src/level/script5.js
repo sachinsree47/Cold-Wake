@@ -55,7 +55,7 @@ export const SEA = {
   start: DROWNED.waterline,
   idle: 0.004,
   least: 0.1, // (before they are afloat the edge creeps no further than this: the clock proper starts at the launch)
-  rate: 0.0032, // (about two minutes afloat in the worst order of the fuse board (DOMINO); a first-timer takes about 1.5)
+  rate: 0.0029, // (about 2:15 afloat in the worst order of the fuse board (DOMINO); a first-timer needs about 1:40)
   lurch: 0.06, // (the edge jumps this far aft when the ship lurches under the boat)
   after: 0.002,
   surge: 0.34,

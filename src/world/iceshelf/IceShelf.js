@@ -68,7 +68,9 @@ function topAt(x, z) {
   const sideZ = S.halfZ + 3 * fbm2(x * 0.08, 7.1, 2, 13);
   const inX = x - e;
   const inZ = sideZ - Math.abs(z);
-  if (inX < 0 || inZ < 0) return -4;
+  // (along the near face the slab stops half a metre back: the face, standing in front of it, is the edge there)
+  const back0 = Math.abs(z - S.climbZ) <= FACE.half ? 0.5 : 0;
+  if (inX < back0 || inZ < 0) return -4;
   let y = S.top;
   // the snow on it: low drifts, a lip at the edge
   y += 0.07 * fbm2(x * 0.35, z * 0.35, 3, 17) + 0.05 * smooth(0.5, 0, inX);
@@ -85,9 +87,59 @@ const FACE = { half: 14, y0: -2.5, step: 0.25 }; // the whole seaward edge the c
 
 /** The near face's x at (z, y): in front of the shelf's coarse wall, bulging and fluted, rounding back into the top. */
 function faceX(z, y) {
-  const bulge = 0.12 + 0.1 * fbm2(z * 0.7, y * 0.5, 3, 71) + 0.05 * fbm2(z * 2.1, y * 1.7, 2, 73) + 0.06 * Math.exp(-(((y - 0.4) / 0.6) ** 2)) * -1;
-  const lip = smooth(S.top - 0.45, S.top, y); // the edge of the top rounds over
-  return edgeX(z) - 0.16 - Math.max(0.02, bulge) * (1 - lip) + 0.3 * lip * lip;
+  const e = edgeX(z);
+  // great bulges and bays, flutes running down it, a fine grain; a wave-cut notch at the waterline; calmer and standing
+  // out a little where Ward climbs (his hands and feet go on it)
+  const calm = smooth(0.6, 1.6, Math.abs(z - S.climbZ));
+  const big = fbm2(z * 0.3, y * 0.22, 4, 71) - 0.5;
+  const flutes = fbm2(z * 1.4, y * 0.1, 3, 73) - 0.5;
+  const fine = fbm2(z * 3.5, y * 3.5, 2, 75) - 0.5;
+  const notch = 0.22 * Math.exp(-(((y - 0.25) / 0.45) ** 2));
+  let x = e - 0.14 + (0.7 * big + 0.32 * flutes + notch) * (0.35 + 0.65 * calm) + 0.07 * fine - 0.18 * (1 - calm);
+  x = clamp(x, e - 0.6, e + 0.42);
+  // the top edge rounds over and back on to the shelf (the slab begins half a metre in)
+  const lip = smooth(S.top - 0.55, S.top, y);
+  return x * (1 - lip * lip) + (e + 0.62) * lip * lip;
+}
+
+/**
+ * Real ice, not tiles: one smooth surface (shared vertices, smooth normals) coloured per vertex from what it faces and
+ * how high it is: snow-crusted white on the tops, glassy pale blue walls streaked down their flutes, deeper blue-green
+ * in the bays, dark and wet at the waterline where the swell works. Disposes nothing (the geometry is kept indexed).
+ */
+function colorIce(geo) {
+  geo.computeVertexNormals();
+  const pos = geo.attributes.position;
+  const nor = geo.attributes.normal;
+  const col = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  const SNOW = new THREE.Color(0xeef3f6);
+  const WALL = new THREE.Color(0xa9cbdc);
+  const DEEP = new THREE.Color(0x4f8ea6);
+  const WET = new THREE.Color(0x2f5d6a);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ny = nor.getY(i);
+    const streak = fbm2(z * 2.2 + x, y * 0.15, 3, 81); // runs down the wall
+    const mott = fbm2(x * 0.6 + z * 0.2, z * 0.6 + y * 0.3, 3, 83);
+    c.copy(WALL).lerp(DEEP, clamp(0.15 + 0.9 * (mott - 0.35) + 0.4 * (streak - 0.5), 0, 1));
+    c.lerp(SNOW, smooth(0.45, 0.85, ny) * (0.85 + 0.15 * mott));
+    c.lerp(WET, 0.75 * (1 - smooth(-0.3, 1.0, y)));
+    c.multiplyScalar(0.9 + 0.18 * streak);
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function iceMaterial() {
+  return new THREE.MeshStandardMaterial({ name: 'iceshelf:ice', vertexColors: true, roughness: 0.32, metalness: 0.0, emissive: new THREE.Color(0x0a1820), emissiveIntensity: 1 });
 }
 
 function paintTexture() {
@@ -256,8 +308,9 @@ export class IceShelf {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(idx);
-    const geo = finishIce(g, new RNG(77), { yMin: -2, yMax: S.top + 1, wetLine: true, uvScale: 0.22 });
-    this.shelf = new THREE.Mesh(geo, this.berg.material);
+    const geo = colorIce(g);
+    this.iceMat = iceMaterial();
+    this.shelf = new THREE.Mesh(geo, this.iceMat);
     this.shelf.name = 'iceshelf:shelf';
     this.shelf.receiveShadow = true;
     this.shelf.castShadow = false; // (a heightfield shadowing itself under a low sun is all acne)
@@ -354,8 +407,8 @@ export class IceShelf {
       const fg = new THREE.BufferGeometry();
       fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3));
       fg.setIndex(fi);
-      const geo = finishIce(fg, new RNG(91), { yMin: -2, yMax: S.top + 1, wetLine: true, uvScale: 0.3 });
-      this.face = new THREE.Mesh(geo, this.berg.material);
+      const geo = colorIce(fg);
+      this.face = new THREE.Mesh(geo, this.iceMat);
       this.face.name = 'iceshelf:nearFace';
       this.face.receiveShadow = true;
       this.group.add(this.face);
@@ -626,6 +679,7 @@ export class IceShelf {
     for (const c of this._chunks) c.geometry.dispose();
     this.shelf.geometry.dispose();
     this.face.geometry.dispose();
+    this.iceMat.dispose();
     this.dryMask.geometry.dispose();
     this.dryMask.material.dispose();
     this.paint.mesh.geometry.dispose();

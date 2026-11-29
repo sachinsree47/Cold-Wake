@@ -564,7 +564,7 @@ export const ICESHELF = {
   berg: { x: 58, z: 6, radius: 34, height: 30 },
   climbZ: 0.5, // where Ward climbs the edge (over the boat's starboard side between her two aftermost thwarts)
   paint: { z: -3.6, length: 6.5, y0: 0.05, y1: 2.3 },
-  boat: { x: -0.68, z: -1.0, heading: Math.PI / 2 },
+  boat: { x: -0.78, z: -1.0, heading: Math.PI / 2 },
 };
 
 // ----------------------------------------------------------------------------------------------- the hero

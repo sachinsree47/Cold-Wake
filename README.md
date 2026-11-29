@@ -24,8 +24,9 @@ chapter ("The Last Boat") was written but cut on the build day for lack of time;
 - **During the build period (29 November, 9 AM onward).** Play-testing and a long list of fixes to the film
   and to Chapters 1 to 3 (the iceberg's contact with the hull, realistic water at the doors and on the stairs,
   the flooded hand-over between parts, film-style action scenes when a task is completed, faces that show pain
-  and fear, a score that follows the scene); Part 5's swim replaced by the wardrobe boat; Chapter 4 rebuilt;
-  Chapter 5 built; and the special mechanism below, begun after the 3 PM reveal.
+  and fear, a score that follows the scene); Part 5's swim replaced by the wardrobe boat; the boat-deck chapter
+  rebuilt and then cut down to a single boarding scene; the last chapter, The Flare, built; and the special
+  mechanism below, begun after the 3 PM reveal.
 - **AI assistance.** The code, and through it every model, texture, animation and sound, was written with an AI
   coding assistant (Claude Code) directed by the team. The design, the play-testing and every decision about what
   stays in the game are the team's.
@@ -33,25 +34,66 @@ chapter ("The Last Boat") was written but cut on the build day for lack of time;
 
 ### Special mechanism: Path A, the Domino Protocol
 
-*Being built now (after the 3 PM reveal); this section will be completed with the final implementation.*
+*Built on 29 November 2026 after the 3 PM reveal. To see it: play Chapter Three ("The Message") from the title
+screen's chapter list, or open the game with `?start=level5`.*
 
 **Where:** Part 5, The Drowned Deck. **In one line:** the fuse board decides the passage.
 
-To make the flooded passage safe the player must kill a live cable at the fuse board by cutting three circuits.
-Each circuit also runs something the player needs, so every breaker thrown starts a chain through three linked
-systems: **power** (the board), **water** (the bilge pump, the rising sea, a watertight door) and **the boat ride**
-that follows (light, the door in the way, water shipped into the boat).
+A broken cable makes the flooded passage live. To kill it the player must switch off three circuits at the fuse
+board, and each of those circuits also runs something the player is about to need. A switch stays where it is put
+(click it again to put it back; the cable is dead only while all three are off). Whatever is cut early has longer
+to do its damage, so **the order is the decision**: only one circuit can be cut last.
 
-- Cut the **bilge pump**: the pump stops, so the sea rises faster, so a junction box goes under sooner, so the
-  emergency lamps short out, so the ride is made in the dark.
-- Cut the **watertight door's magnet**: the door swings shut, so water backs up behind it, so it has to be forced
-  from the boat, so the surge slops water into the boat, so the player has to bail.
-- Cut the **passage lamps**: the rest of the board is worked blind, the boy is frightened and his torch wavers,
-  and his warnings come late.
+**Three interconnected systems**
 
-The same breaker does different things depending on the state of the ship when it is thrown (the door magnet cut
-while the pump still runs gives a small surge; cut with the pump already off, a large one), and only one of the
-three can be cut last, so the player has to decide which trouble to carry into the ride.
+- **Power:** the fuse board.
+- **Water:** the bilge pump, the rising sea, the emergency lamps' junction box, a watertight door and the water
+  that backs up behind it.
+- **The boat ride** that follows, in a wardrobe used as a boat: the light there is to see by, the door in the
+  boat's way, and the water in the boat (bailing).
+
+**One action, a chain of connected consequences**
+
+| The player switches off | What follows, each link causing the next |
+|---|---|
+| **7 BILGE PUMP MOTOR** | the pump stops → the sea's edge creeps three times faster → it reaches the emergency lamps' junction box sooner → the box shorts and the green lamps go out → the ride is lit only by the boy's torch → floating wreckage is seen late and his warnings come later |
+| **11 W.T. DOOR MAGNET** | the magnet lets go → after 48 s on its catch (a ratchet ticking) the watertight door swings shut → shut, it dams the passage and water backs up behind it → the boat has to force it (a hand task with the mouse, harder the more water is behind it) → when it gives, the surge carries the boat through and ships water into it → the player has to stop paddling and bail |
+| **3 LIGHTING MAIN** | the passage lamps go out → the rest of the board can only be read where the boy's wavering torch falls ("? too dark to read") → if the junction box has also gone it is pitch dark, the boy is frightened and his "Heads down!" comes later |
+
+**The same action, different outcomes by the state of the ship**
+
+| When | Outcome |
+|---|---|
+| Door magnet cut while the pump still runs | small backup, a light door, a small surge |
+| Door magnet cut with the pump already off | large backup, a heavy door, a big surge and a boat half full |
+| Pump cut when the water is already at the junction box | the box shorts at once |
+| Lamps cut after the junction box has gone | no light at all but the torch |
+| Lamps cut first | the rest of the board is worked in the dark |
+| Door magnet cut LAST and the wardrobe launched quickly | the door is still on its catch or barely moving: the bow shoves it back and the boat slips through with no forcing |
+
+**It changes what comes after, and the player has to choose.** The order sets the whole ride that follows: how
+fast the clock runs (the ceiling coming down to the water), whether there is light, whether the door has to be
+forced and how much water comes aboard. A checkpoint retry keeps the order that was chosen; going back to the
+board changes it. The chain is shown as it happens: a strip on the left of the screen writes each link as it
+fires (for example "BILGE PUMP OFF ▸ the sea rises faster ▸ junction box under about 1:02 into the ride ▸ green
+lamps will fail"), the two characters say what each switch has done, and the part's results show the "Fuse
+order" chosen. Even the worst order is winnable: a test asserts it leaves more than 100 seconds afloat.
+
+**Where it is in the code**
+
+- `src/level/script5.js`: the `DOMINO` constants (which circuit is which, how much faster the sea creeps, how
+  long the door holds and swings, how the backup grows, how the pump limits it, the surge) and the lines spoken.
+- `src/level/Level5Boat.js`, the section headed "THE DOMINO PROTOCOL": `_domCut` / `_domRestore` (a switch
+  thrown or put back), `_domUpdate` (the door's catch, swing and slam, the backup, the junction box), `_domSea`
+  (the pump's effect on the rising sea), `_forceBegin` / `_updateForce` (forcing the door from the boat),
+  `_chain` / `_chainShow` (the on-screen strip), `_domOrder` (the order, for the results).
+- `src/world/drowned/Machinery.js`: the things themselves in the set (`set.wtDoor`, `set.pump`, `set.junction`).
+- `src/ui/UI.js`, `src/ui/hud.js`: `ui.setChain(lines)`, the chain strip.
+- Tests: the last block of `tools/smoke/level5.mjs` (each chain, each situation-dependent outcome, the orders,
+  the worst order still winnable) and the `deck` flow of `tools/e2e.mjs` (played with a real mouse and keys).
+
+*Known rough edges:* the water's edge stops a few centimetres short of the junction box when the box shorts;
+the window for slipping through the door before it shuts is tight.
 
 The middle of the game was rewritten on 28 November 2026: Chapters 2 and 3 are the new ones. In them the mouse
 is a hand as well as a way of looking round.

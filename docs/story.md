@@ -18,6 +18,24 @@ What changed, and when:
   nowhere else (a ride, a swing, a dive, a climb), the mouse is used as a hand, each part has a laugh and ends
   on a cliffhanger, and the fire is gone. Chapters 2 and 3 are built to the new story. Chapter 4 is approved in
   outline. Chapters 1 and 5 are unchanged.
+- **29 November 2026 (the jam's build day): THE GAME NOW ENDS DIFFERENTLY FROM SECTIONS BELOW.** The owner
+  played all day and cut for time. What is true in the game now, wherever this document says otherwise:
+  - **Four chapters on screen.** After the wireless room (Part 6) comes a short film scene, the boarding (Ward
+    lifts Tom into the last lifeboat and gets in; "Somebody has to lower her. Go on. Mind the boy."; she is
+    lowered and pulls away), and it runs straight into **The Flare**, now "Chapter Four".
+  - **Cut:** the rest of the boat deck (the door, the sliding chairs, Pell's argument, the davit's arm, the door
+    that must not be opened, the run up the deck) and the whole of Part 8, "Cold Water". Their code is still in
+    the repository; nothing leads to it.
+  - **The Flare has a new premise:** Ward is not alone and did not swim. Ward and Tom reach the ice at dawn in
+    the lifeboat; the flare pistol is in the boat's locker; Ward climbs the ice to get the second flare seen; the
+    helicopter's crewman takes Tom up first, then Ward climbs the ladder. Tom has the last word: "...Can we keep
+    the boat?" The last card names them both.
+  - **Part 5 has the jam's special mechanism** (the Domino Protocol): the three circuits cut at the fuse board
+    are the passage lamps, the bilge pump and the magnet of a watertight door, and the order they are cut in
+    decides the boat ride. The README describes it as built.
+  - **Part 5:** no figures in the water (the shop dummies are gone); the wardrobe leaks and is bailed with a top
+    hat. **Part 6:** Hale is pinned under the transmitter's cabinet, not a plate; the roof is on a ship plainly
+    going down. **Part 3 and Part 4:** the lobby stays flooded after the doors burst and Part 4 begins flooded.
 - **28 November 2026, later:** the owner played the rebuilt Chapters 2 and 3. **The swim through the drowned
   deck is out** ("so hard, and the graphics isn't good too"): Part 5 is now crossed in a wardrobe floating as a
   boat, and nothing is seen from under water. Also asked for and done: the iceberg really touching the ship in

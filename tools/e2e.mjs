@@ -1011,7 +1011,7 @@ async function deckFlow(page) {
     { stroke: 120, until: `${L}.phase === 'glass'` },
     { mouseUp: true },
     { expect: `${L}.phase === 'glass'`, message: 'under the lay-light, in time' },
-    { eval: `(window.__spare = (${info}.line - ${info}.shut) / 0.0036).toFixed(0) + ' s of the clock to spare at the lay-light'` },
+    { eval: `(window.__spare = (${info}.line - ${info}.shut) / 0.0029).toFixed(0) + ' s of the clock to spare at the lay-light'` },
 
     { log: 'the lay-light' },
     { wait: 900 },

@@ -78,7 +78,7 @@ const crossed = (a, b, m) => a < m && b >= m;
 const CATCH_RUNG = 20;
 const PER_PULL = 2;
 const TOP_RUNG = 2;
-const OPENING = 5.8; // seconds of the opening cards before the dawn film runs
+const OPENING = 3.0; // seconds of the opening cards before the dawn film runs
 const LIFT_MOUNT = LIFT.mountAt; // from here in mountShoulders the boy sits on the adult's mount('shoulders')
 /** In the boat (her frame, x toward the bow, z to starboard): where they are. */
 // (her thwarts are at x -2.1, -1.05, 0, 1.05, 2.1, 0.24 wide: everyone keeps between them, nobody walks through one)
@@ -493,6 +493,12 @@ export class Level9Flare extends PartBase {
     this.heading = this.set.boatHeading(B.yaw);
   }
 
+  /** The top of the ice under (x, z): the shelf, or (on the near face's rounded lip, in front of the slab) its top. */
+  _iceY(x, z) {
+    const y = this.set.groundAt(x, z);
+    return Number.isFinite(y) && y > S.top - 0.3 ? y : S.top;
+  }
+
   _place(clip, fade = 0.25) {
     const g = this.hero.group;
     g.position.copy(this.pos);
@@ -569,9 +575,8 @@ export class Level9Flare extends PartBase {
 
   _updateIntro(dt, prev) {
     const t = this._t;
-    // how they came to be here, in two cards over the still dawn (the boat deck is not in the game)
-    if (crossed(prev, t, -OPENING + 0.2)) this.game.ui.showCard({ title: LINES9.gotAway, duration: 3.0, position: 'center' });
-    if (crossed(prev, t, -2.3)) this.game.ui.showCard({ title: LINES9.firstLight, duration: 2.2, position: 'center' });
+    // a card over the still dawn: the night in the open boat is over
+    if (crossed(prev, t, -OPENING + 0.2)) this.game.ui.showCard({ title: LINES9.firstLight, duration: 2.4, position: 'center' });
     this._place('duckBoat');
     this.hero.setAct?.(0.25 - 0.2 * smoothstep(5, 7, t));
     if (t > 4.5) this.hero.setLookTarget?.(_a.set(this.set.paint.x, this.set.paint.y, this.set.paint.z));
@@ -739,7 +744,7 @@ export class Level9Flare extends PartBase {
     const seat = L && L.step === 'seat' ? L.s : 0;
     const R = this._local(-0.1, 1.12, 0.36, _a);
     this.pistol.breech.getWorldPosition(_c);
-    const rest = this._local(0.16, 1.1, 0.32, _b);
+    const rest = this._local(0.2, 1.16, 0.4, _b); // the cartridge held out in the left fingers, in sight
     const wob = (1 - this.cold) * 0.012;
     const Lh = rest.lerp(_c.addScaledVector(this._fwd(_d), -0.06), ease(seat));
     Lh.x += wob * wander(this._clock * 2, 1);
@@ -751,7 +756,7 @@ export class Level9Flare extends PartBase {
     const { input, ui, audio } = this.game;
     const L = this._load;
     const ptr = input.pointer;
-    if (!this._boat) this.pos.y = this.set.groundAt(this.pos.x, this.pos.z);
+    if (!this._boat) this.pos.y = this._iceY(this.pos.x, this.pos.z);
     this._place('idle');
     L.t += dt;
     const hp = this._holdPoints();
@@ -849,7 +854,7 @@ export class Level9Flare extends PartBase {
       _v.set(0, this.set.floor + 0.015, 0);
       return this.set.boatPoint(_v, _c).y;
     }
-    return this.set.groundAt(p.x, p.z) + 0.015;
+    return this._iceY(p.x, p.z) + 0.015;
   }
 
   _updateDrop(dt) {
@@ -931,7 +936,7 @@ export class Level9Flare extends PartBase {
       let dh = sh.yaw * D2R - this.heading;
       dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       this.heading += dh * (1 - Math.exp(-6 * dt));
-      this.pos.y = this.set.groundAt(this.pos.x, this.pos.z);
+      this.pos.y = this._iceY(this.pos.x, this.pos.z);
     }
     this._place('idle');
     const dir = this._dir(sh.yaw, sh.pitch, _d);
@@ -1049,7 +1054,8 @@ export class Level9Flare extends PartBase {
 
   /** The holds of the wall: hands at x = wall - 0.035, feet (ankles) at wall - 0.14, a hand's breadth either side. */
   _hold(kind, side, y, out = new THREE.Vector3()) {
-    const x = this.set.wallX(S.climbZ, y);
+    // (over the rounded lip a hand grips the edge, not the top surface half a metre in)
+    const x = Math.min(this.set.wallX(S.climbZ, y), this.set.wallX(S.climbZ, S.top - 0.55) + 0.12);
     const zr = side === 'R' ? 1 : -1; // facing +X the right hand is to +Z
     return out.set(x - (kind === 'hand' ? 0.035 : 0.14), y, S.climbZ + zr * (kind === 'hand' ? 0.2 : 0.13));
   }
@@ -1243,7 +1249,7 @@ export class Level9Flare extends PartBase {
       this.hero.setFootTarget?.(s, null, { blend: 0.12 });
     }
     this.hero.playOnce('climbOut', { fade: 0.12 });
-    const wx = this.set.wallX(S.climbZ, S.top - 0.05);
+    const wx = this._hold("hand", "L", S.top - 0.05, _v).x + 0.035; // the edge the hands are on
     this._over = { o: new THREE.Vector3(wx - 0.35, S.top, S.climbZ), from: this.pos.clone() };
     this._face('effort', 0.8);
     this._view.fresh = true;
@@ -1514,7 +1520,7 @@ export class Level9Flare extends PartBase {
     this.heading = Math.PI / 2;
     const f = this._fwd(new THREE.Vector3());
     const ladderAt = this.pos.clone().addScaledVector(f, 0.75);
-    const ice = this.set.groundAt(this.pos.x, this.pos.z);
+    const ice = this._iceY(this.pos.x, this.pos.z);
     const sillY = ice + 2.05 + (0.25 + CATCH_RUNG * RUNG);
     const out = f.clone().negate();
     const door = ladderAt.clone().addScaledVector(out, -0.04);
@@ -2058,7 +2064,7 @@ export class Level9Flare extends PartBase {
     }
     if (p === 'rise' || p === 'locker' || p === 'take' || p === 'load' || p === 'drop' || p === 'thud' || (p === 'aim' && this._boat)) {
       if (p === 'load' || p === 'drop') {
-        pos.copy(this._local(-0.38, 1.62, 0.95, pos)); // in front, to his right, above: both hands, the pistol, the cartridge apart
+        pos.copy(this._local(-0.12, 1.58, 1.05, pos)); // in front and above: both hands, the pistol, the cartridge apart
         look.copy(this._local(0.02, 1.1, 0.34, look));
         V.fov = 42;
         V.lambda = 6;

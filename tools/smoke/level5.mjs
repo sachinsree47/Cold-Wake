@@ -26,7 +26,7 @@ export default async function (t) {
   t.ok(SEA.start > D.cable.x - 1.5 && SEA.start < D.cable.x, 'the cable hangs into the water just beyond its edge');
   // the clock: from climbing aboard to the lay-light, with room to spare for a first-timer
   const seconds = (SEA.retry.ride - SHUT) / SEA.rate;
-  t.ok(seconds > 130 && seconds < 180, `afloat, the way to the lay-light stays open for ${Math.round(seconds)} s`);
+  t.ok(seconds > 130 && seconds < 210, `afloat, the way to the lay-light stays open for ${Math.round(seconds)} s`);
   const door = D.door.top - (BH2 - SEA.retry.ride) * TAN;
   t.ok(door > 0.45 && door < 0.62, `the second doorway's top is ${door.toFixed(2)} m over the water: the boat goes under it, a head held up does not`);
   t.ok(SHUT < SEA.retry.well && SEA.flood < SHUT, 'under the lay-light the clock no longer shuts; the last surge floods on past it');
