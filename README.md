@@ -14,6 +14,8 @@ chapter ("The Last Boat") was written but cut on the build day for lack of time;
 (`src/level/Level7Boat.js`, `Level8Sea.js`) but nothing in the game leads to it. The story document,
 [docs/story.md](docs/story.md), describes the earlier five-chapter outline and lags behind the last chapter.
 
+**Play it in the browser:** https://coldwakebrainyfools.netlify.app/
+
 ## Game jam submission: Code Variant, 29 November 2026 (team Brainy Fools)
 
 ### What was built when (disclosure)
